@@ -47,6 +47,13 @@ export const HERO_IMAGE_FOCAL_POINT = "center";
 export const INTRO_VIDEO_SRC = "/video/wony-intro-v2.mp4";
 
 /**
+ * 오프닝 스마트폰 단계의 HOME 화면 이미지(원본 phone-home.png와 같은 해상도로 빌드 시 생성한
+ * WebP - scripts/optimize-static-images.mjs). 영상 단계에서 미리 받아두는 쪽과 PhoneIntro가
+ * 같은 경로를 써야 중복 다운로드가 생기지 않으므로 이 상수 하나만 쓴다.
+ */
+export const PHONE_HOME_IMAGE_SRC = "/images/phone-home.webp";
+
+/**
  * SURPRISE 페이지 맨 마지막(진짜 엔딩) 영상 경로. 실제 파일은
  * public/video/surprise-ending.mp4(INTRO_VIDEO_SRC와 같은 폴더)에 있다 - "videos"가
  * 아니라 "video" 단수형이니 착각하지 않는다. 파일이 없거나 재생에 실패해도 사이트

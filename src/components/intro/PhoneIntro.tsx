@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { preload } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMusic } from "@/context/MusicContext";
+import { HERO_BACKGROUND_IMAGE, PHONE_HOME_IMAGE_SRC } from "@/lib/constants";
 
 interface PhoneIntroProps {
   /** WONY 앱을 눌러 스마트폰이 화면 전체로 확대되는 연출까지 끝났을 때 호출한다. */
@@ -44,6 +46,12 @@ export default function PhoneIntro({ onComplete }: PhoneIntroProps) {
   useEffect(() => {
     const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
     return () => clearTimeout(timer);
+  }, []);
+
+  // 사용자가 WONY 앱을 누르는 동안 다음 단계(HOME Hero) 배경 이미지를 미리 받아둔다.
+  // Hero의 next/image(priority)와 같은 URL이라 브라우저는 한 번만 내려받는다.
+  useEffect(() => {
+    if (HERO_BACKGROUND_IMAGE) preload(HERO_BACKGROUND_IMAGE, { as: "image" });
   }, []);
 
   useEffect(() => {
@@ -131,7 +139,7 @@ export default function PhoneIntro({ onComplete }: PhoneIntroProps) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- 완성된 스마트폰 HOME 화면 그래픽을 그대로 보여주는 정적 이미지 */}
             <img
-              src="/images/phone-home.webp"
+              src={PHONE_HOME_IMAGE_SRC}
               alt="스마트폰 HOME 화면 - WONY 앱을 눌러 들어가세요"
               className="absolute inset-0 h-full w-full select-none object-cover"
               draggable={false}

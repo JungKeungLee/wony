@@ -36,7 +36,11 @@ export default function IntroExperience({ onComplete }: IntroExperienceProps) {
     <div className="fixed inset-0 z-[85] overflow-hidden bg-bg">
       <AnimatePresence>
         {stage === "prelude" && <IntroPrelude key="prelude" onComplete={() => setStage("video")} />}
-        {stage === "video" && <IntroVideo key="video" onFinished={() => setStage("phone")} />}
+        {/* 영상은 프렐류드 문구가 떠 있는 동안 미리 마운트해서(보이지 않게) 내려받기 시작하고,
+            영상 단계가 되면 같은 요소를 그대로 보여주며 재생한다 - 진행 순서와 화면은 동일. */}
+        {(stage === "prelude" || stage === "video") && (
+          <IntroVideo key="video" active={stage === "video"} onFinished={() => setStage("phone")} />
+        )}
         {stage === "phone" && <PhoneIntro key="phone" onComplete={onComplete} />}
       </AnimatePresence>
     </div>
