@@ -11,6 +11,9 @@
 /video/wony-intro-v2.mp4
   Cache-Control: public, max-age=31536000, immutable
 
+/video/surprise-ending-v2.mp4
+  Cache-Control: public, max-age=31536000, immutable
+
 # 같은 이름으로 교체될 수 있는 파일 -> 하루만 재확인 없이 쓰고, 이후 다시 확인한다.
 /images/*
   Cache-Control: public, max-age=86400

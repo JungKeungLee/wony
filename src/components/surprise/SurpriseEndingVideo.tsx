@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useMusic } from "@/context/MusicContext";
 import { SURPRISE_ENDING_VIDEO_SRC } from "@/lib/constants";
 
@@ -18,7 +18,9 @@ const CENTER_TRIGGER_TOLERANCE_RATIO = 0.125;
 /** 자동 스크롤이 멈춘 뒤, "See you in 2027 ✦" 화면만 잠깐 더 보여주는 시간(ms). */
 const HOLD_BEFORE_VIDEO_MS = 500;
 
-type Stage = "idle" | "holding" | "playing";
+/** idle: 아직 트리거 전(영상은 숨긴 채 미리 받는 중) · holding: 0.5초 대기 · playing: 오버레이
+ * 표시+재생 · finished: 재생이 끝나 오버레이가 fade-out되는 중/끝난 상태(다시 트리거되지 않음). */
+type Stage = "idle" | "holding" | "playing" | "finished";
 
 interface SurpriseEndingVideoProps {
   /** "See you in 2027 ✦" 제목의 ref(SurpriseFinal이 붙인다). 이 제목이 viewport
@@ -69,6 +71,12 @@ function isNearViewportCenter(el: HTMLElement): boolean {
  * armed prop이 true가 되기 전(Intro/사진 몽타주 진행 중, 마운트 직후 포함)에는
  * 중심 도달 여부를 아예 확인하지 않는다 - "/surprise 진입" 자체가 영상 시작
  * 조건이 되지 않게 막기 위한 게이트다.
+ *
+ * 미리 받기(cloudflare 브랜치): video 요소는 이 컴포넌트가 마운트되는 순간(= /surprise 진입,
+ * 별 7개를 모은 사람만 도달)부터 화면에 보이지 않는 오버레이 안에 preload="auto"로 존재해
+ * 영상을 미리 내려받는다. 재생은 기존과 똑같이 오버레이가 나타나는 시점(playing)에만
+ * 시작하고, 같은 요소를 그대로 쓰므로 영상을 두 번 내려받지 않는다. 오버레이의 fade-in/
+ * fade-out 시간과 순서는 예전(마운트/언마운트 방식)과 동일하다.
  */
 export default function SurpriseEndingVideo({ finalMessageRef, armed }: SurpriseEndingVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -76,8 +84,57 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   const { fadeOutAndStop } = useMusic();
 
   const [stage, setStage] = useState<Stage>("idle");
+  /** 재생이 끝난 뒤 fade-out 애니메이션까지 마치면 true - 오버레이를 다시 완전히 숨긴다. */
+  const [exitDone, setExitDone] = useState(false);
   const [needsManualStart, setNeedsManualStart] = useState(false);
   const hasTriggeredRef = useRef(false);
+  /** canplay 등 이벤트 핸들러에서 "지금 재생해도 되는 단계인지"를 확인하기 위한 ref -
+   * 미리 받는 동안(idle/holding) canplay가 와도 절대 재생하지 않는다. */
+  const stageRef = useRef<Stage>("idle");
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+  /** 미리 받는 동안 오류가 났는지 - 재생 단계에 들어설 때 네트워크 주소로 다시 불러온다. */
+  const preloadFailedRef = useRef(false);
+  /** 미리 받은 영상 전체(Blob)의 object URL. 재생 시점에 준비돼 있으면 네트워크 없이 재생한다. */
+  const blobUrlRef = useRef<string | null>(null);
+  const preloadAbortRef = useRef<AbortController | null>(null);
+
+  // /surprise 진입(= 이 컴포넌트 마운트, 별 7개를 모은 사람만 도달) 순간부터 영상 전체를
+  // 한 번 내려받아 메모리에 둔다. Chrome은 재생 전인 video의 preload를 약 3MB(2~3초 분량)에서
+  // 멈추기 때문에, video 요소 대신 fetch로 끝까지 받는다. 다 받으면 video에 연결만 해두고
+  // 재생은 하지 않는다(재생은 오버레이가 나타나는 playing 단계에서만).
+  useEffect(() => {
+    const controller = new AbortController();
+    preloadAbortRef.current = controller;
+    fetch(SURPRISE_ENDING_VIDEO_SRC, { signal: controller.signal, priority: "low" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.blob();
+      })
+      .then((blob) => {
+        // 재생 단계에 이미 들어가 네트워크 주소로 재생을 시작했다면 연결하지 않는다.
+        if (stageRef.current === "playing" || stageRef.current === "finished") return;
+        const url = URL.createObjectURL(blob);
+        blobUrlRef.current = url;
+        const video = videoRef.current;
+        if (video && !video.src) {
+          video.src = url;
+          video.load();
+        }
+      })
+      .catch((error) => {
+        // 중단(재생 시점에 아직 다 못 받음)이나 네트워크 오류여도 엔딩은 멈추지 않는다 -
+        // 재생 단계에서 원래 주소로 불러온다.
+        if (error?.name !== "AbortError") console.error("[SurpriseEndingVideo] 영상 미리 받기 실패:", error);
+      });
+
+    return () => {
+      controller.abort();
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    };
+  }, []);
   /** onPlaying이 한 번이라도 발생하면 true - 그 뒤로는 onCanPlay 등에서 다시
    * play()를 호출해 처음부터 재시작되는 일이 없게 막는 가드. */
   const hasStartedPlaybackRef = useRef(false);
@@ -175,14 +232,28 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
 
     const video = videoRef.current;
     if (!video) return;
+    // 미리 받기가 끝나 Blob이 연결돼 있으면 그대로 재생한다. 아직 다 못 받았거나(진행 중인
+    // 미리 받기는 중단해 중복 다운로드를 막는다) 미리 받은 영상에 오류가 났다면, 원래 주소로
+    // 불러와 재생한다 - faststart라 앞부분만 받으면 바로 시작된다. 그래도 안 되면 기존처럼
+    // [마지막 영상 보기] 버튼이 뜬다.
+    const hasBlob = Boolean(blobUrlRef.current) && video.src === blobUrlRef.current;
+    if (!hasBlob || preloadFailedRef.current) {
+      preloadAbortRef.current?.abort();
+      preloadFailedRef.current = false;
+      setNeedsManualStart(false);
+      video.src = SURPRISE_ENDING_VIDEO_SRC;
+      video.load();
+    }
     void attemptAutoplay(video);
   }, [stage, fadeOutAndStop]);
 
-  /** overlay가 mount된 시점엔 아직 영상이 충분히 로드되지 않아 play()가 조용히
+  /** overlay가 나타난 시점엔 아직 영상이 충분히 로드되지 않아 play()가 조용히
    * 무시됐을 가능성에 대비해, 재생 가능해진 시점(canplay)에 한 번 더 시도한다.
+   * 미리 받는 동안(playing 이전)의 canplay에서는 절대 재생하지 않는다.
    * hasStartedPlaybackRef 가드 덕분에 이미 재생 중이면 아무 일도 하지 않는다. */
   function handleCanPlay() {
     const video = videoRef.current;
+    if (stageRef.current !== "playing") return;
     if (!video || hasStartedPlaybackRef.current || !video.paused) return;
     void attemptAutoplay(video);
   }
@@ -195,7 +266,14 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   }
 
   function handleVideoError() {
+    // src가 아직 연결되지 않은 빈 video에서는 오류가 나지 않지만, 혹시 모를 경우를 대비해 무시한다.
+    if (!videoRef.current?.getAttribute("src")) return;
     console.error("[SurpriseEndingVideo] 영상 로드/재생 오류:", videoRef.current?.error);
+    // 미리 받는 중의 오류는 엔딩 연출을 멈추지 않는다 - 기억해뒀다가 재생 단계에서 다시 불러온다.
+    if (stageRef.current !== "playing") {
+      preloadFailedRef.current = true;
+      return;
+    }
     if (!hasStartedPlaybackRef.current) setNeedsManualStart(true);
   }
 
@@ -212,55 +290,57 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   }
 
   function handleEnded() {
-    // 검은 화면/문구로 전환하지 않는다 - "playing" 오버레이 자체를 걷어내면
-    // AnimatePresence의 exit 애니메이션이 천천히 fade-out시키고, 그 아래 계속
+    // 검은 화면/문구로 전환하지 않는다 - 오버레이가 천천히 fade-out되고, 그 아래 계속
     // 있던 /surprise 페이지(같은 스크롤 위치의 "See you in 2027 ✦" 화면)가
-    // 그대로 다시 보인다.
-    setStage("idle");
+    // 그대로 다시 보인다. finished 이후에는 다시 트리거되지 않는다(hasTriggeredRef).
+    setStage("finished");
   }
 
+  // 오버레이는 처음부터 마운트돼 있지만(영상 미리 받기), 보이는 건 기존과 같은 구간뿐이다:
+  // playing에서 1.2초 fade-in, finished에서 1.8초 fade-out 후 다시 완전히 숨긴다.
+  const overlayVisible = stage === "playing" || (stage === "finished" && !exitDone);
+
   return (
-    <AnimatePresence>
-      {stage === "playing" && (
-        <motion.div
-          key="surprise-ending-video"
-          initial={{ opacity: 0 }}
-          animate={{
-            opacity: 1,
-            transition: { duration: prefersReducedMotion ? 0.3 : 1.2, ease: "easeOut" },
-          }}
-          exit={{
-            opacity: 0,
-            transition: {
-              duration: prefersReducedMotion ? 0.3 : OVERLAY_EXIT_DURATION_S,
-              ease: "easeInOut",
-            },
-          }}
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/92"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={
+        stage === "playing"
+          ? { opacity: 1, transition: { duration: prefersReducedMotion ? 0.3 : 1.2, ease: "easeOut" } }
+          : stage === "finished"
+            ? {
+                opacity: 0,
+                transition: { duration: prefersReducedMotion ? 0.3 : OVERLAY_EXIT_DURATION_S, ease: "easeInOut" },
+              }
+            : { opacity: 0, transition: { duration: 0 } }
+      }
+      onAnimationComplete={() => {
+        if (stageRef.current === "finished") setExitDone(true);
+      }}
+      aria-hidden={!overlayVisible}
+      // 숨겨진 동안에도 video는 계속 내려받는다(visibility는 로딩에 영향 없음).
+      className={`fixed inset-0 z-[95] flex items-center justify-center bg-black/92 ${overlayVisible ? "" : "invisible"}`}
+    >
+      {/* src는 미리 받기(Blob) 또는 재생 단계에서 코드로 연결한다 - 그 전에 video가 따로
+          네트워크에서 받지 않게 해 중복 다운로드를 막는다. */}
+      <video
+        ref={videoRef}
+        playsInline
+        preload="auto"
+        onCanPlay={handleCanPlay}
+        onPlaying={handlePlaying}
+        onEnded={handleEnded}
+        onError={handleVideoError}
+        className="max-h-[100vh] max-w-full object-contain"
+      />
+      {needsManualStart && stage === "playing" && (
+        <button
+          type="button"
+          onClick={handleManualStart}
+          className="absolute border border-white/30 bg-black/60 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
         >
-          <video
-            ref={videoRef}
-            src={SURPRISE_ENDING_VIDEO_SRC}
-            autoPlay
-            playsInline
-            preload="auto"
-            onCanPlay={handleCanPlay}
-            onPlaying={handlePlaying}
-            onEnded={handleEnded}
-            onError={handleVideoError}
-            className="max-h-[100vh] max-w-full object-contain"
-          />
-          {needsManualStart && (
-            <button
-              type="button"
-              onClick={handleManualStart}
-              className="absolute border border-white/30 bg-black/60 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
-            >
-              [ 마지막 영상 보기 ]
-            </button>
-          )}
-        </motion.div>
+          [ 마지막 영상 보기 ]
+        </button>
       )}
-    </AnimatePresence>
+    </motion.div>
   );
 }
