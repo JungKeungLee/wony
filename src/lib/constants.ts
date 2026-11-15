@@ -39,8 +39,12 @@ export const HERO_IMAGE_FOCAL_POINT = "center";
 /**
  * 사이트 첫 진입 오프닝 영상 경로("문자 도착 → 워니가 휴대폰을 확인" 장면만 담당).
  * 파일이 없거나 재생에 실패해도 Intro는 스마트폰 단계로 자연스럽게 건너뛴다.
+ * (cloudflare 브랜치: 원본 wony-intro.mp4를 같은 1280x720/24fps/8초로 CRF 23 재인코딩하고
+ *  faststart(moov 앞쪽)를 적용한 파일 - 4.73MB -> 2.24MB. Workers 정적 파일은 Range를
+ *  지원하지 않아, faststart가 없으면 파일 전체를 받아야 재생이 시작된다.
+ *  파일 내용을 바꿀 때는 이름(-v2)도 바꿔 브라우저 캐시가 옛 파일을 쓰지 않게 한다.)
  */
-export const INTRO_VIDEO_SRC = "/video/wony-intro.mp4";
+export const INTRO_VIDEO_SRC = "/video/wony-intro-v2.mp4";
 
 /**
  * SURPRISE 페이지 맨 마지막(진짜 엔딩) 영상 경로. 실제 파일은
