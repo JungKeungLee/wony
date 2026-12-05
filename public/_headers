@@ -11,6 +11,9 @@
 /video/wony-intro-v2.mp4
   Cache-Control: public, max-age=31536000, immutable
 
+/video/wony-intro-v3.mp4
+  Cache-Control: public, max-age=31536000, immutable
+
 /video/surprise-ending-v2.mp4
   Cache-Control: public, max-age=31536000, immutable
 

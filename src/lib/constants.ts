@@ -37,14 +37,15 @@ export const HERO_BACKGROUND_IMAGE: string | null = "/images/hero/main.webp";
 export const HERO_IMAGE_FOCAL_POINT = "center";
 
 /**
- * 사이트 첫 진입 오프닝 영상 경로("문자 도착 → 워니가 휴대폰을 확인" 장면만 담당).
- * 파일이 없거나 재생에 실패해도 Intro는 스마트폰 단계로 자연스럽게 건너뛴다.
- * (cloudflare 브랜치: 원본 wony-intro.mp4를 같은 1280x720/24fps/8초로 CRF 23 재인코딩하고
- *  faststart(moov 앞쪽)를 적용한 파일 - 4.73MB -> 2.24MB. Workers 정적 파일은 Range를
- *  지원하지 않아, faststart가 없으면 파일 전체를 받아야 재생이 시작된다.
- *  파일 내용을 바꿀 때는 이름(-v2)도 바꿔 브라우저 캐시가 옛 파일을 쓰지 않게 한다.)
+ * 사이트 첫 진입 인트로 영상 경로('인트로 재생'을 누르면 소리와 함께 재생, 끝나면 메인).
+ * 파일이 없거나 재생에 실패해도 메인으로 자연스럽게 넘어간다.
+ * (cloudflare 브랜치: 새 인트로 원본(4K 3840x2160, 5분 20.9초, 627MB - 저장소 밖에 보관)을
+ *  1280x720 / 30fps / AAC 스테레오 96kbps로 2-pass(평균 500kbps) 인코딩하고 faststart를
+ *  적용한 파일 - 22.6MiB. Workers 정적 파일은 파일당 25MiB 제한이 있고 Range를 지원하지
+ *  않아, 크기를 그 안에 맞추고 faststart로 앞부분만 받아도 재생이 시작되게 했다.
+ *  파일 내용을 바꿀 때는 이름(-v3)도 바꿔 브라우저 캐시가 옛 파일을 쓰지 않게 한다.)
  */
-export const INTRO_VIDEO_SRC = "/video/wony-intro-v2.mp4";
+export const INTRO_VIDEO_SRC = "/video/wony-intro-v3.mp4";
 
 /**
  * 오프닝 스마트폰 단계의 HOME 화면 이미지(원본 phone-home.png와 같은 해상도로 빌드 시 생성한

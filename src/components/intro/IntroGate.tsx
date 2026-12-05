@@ -27,7 +27,7 @@ function writeIntroSeen() {
 type Status = "checking" | "intro" | "done";
 
 /**
- * 사이트 첫 진입 오프닝(영상 → 스마트폰 → WONY 앱 클릭)을 보여줄지 결정한다. 같은
+ * 사이트 첫 진입 오프닝('인트로 재생' → 인트로 영상 → 메인)을 보여줄지 결정한다. 같은
  * 세션에서 HOME으로 돌아올 때마다 반복되지 않도록 sessionStorage로 기억해두고,
  * 이미 본 상태라면 실제 HOME(HomeExperience)을 곧바로 렌더링한다. Hero 자체의
  * 시네마틱 오프닝이 Intro가 떠 있는 동안 미리 다 끝나버리지 않도록, HomeExperience는
