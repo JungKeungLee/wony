@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import type { MonthlyStat } from "@/lib/types";
+import { formatHms } from "@/data/broadcastStats";
 
 const MONTH_LABELS = [
   "JAN",
@@ -21,9 +22,12 @@ const MONTH_LABELS = [
 
 type Mode = "broadcasts" | "hours";
 
+/** 막대 높이에 쓰는 값: 방송 횟수 또는 방송 시간(초). */
+const valueOf = (d: MonthlyStat, mode: Mode) => (mode === "hours" ? d.durationSeconds : d.broadcasts);
+
 export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
   const [mode, setMode] = useState<Mode>("broadcasts");
-  const max = Math.max(...data.map((d) => d[mode]), 1);
+  const max = Math.max(...data.map((d) => valueOf(d, mode)), 1);
 
   return (
     <div className="flex flex-col gap-8">
@@ -53,13 +57,18 @@ export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
 
       <div className="flex items-end justify-between gap-1.5 sm:gap-3">
         {data.map((d, i) => {
-          const value = d[mode];
+          const value = valueOf(d, mode);
           const heightPct = Math.max((value / max) * 100, 4);
           return (
             <div key={d.month} className="flex flex-1 flex-col items-center gap-2">
-              <span className="text-[10px] text-text-soft sm:text-xs">
-                {value}
-                {mode === "hours" ? "h" : ""}
+              {/* 방송 시간은 "310:42:07"(시:분:초, 24시간 넘어도 누적 그대로)로 보여준다. 모바일에서는
+                  11개 막대 폭이 좁아 세로쓰기로 세워 잘리지 않게 하고, sm 이상에서는 가로로 둔다. */}
+              <span
+                className={`text-[10px] tabular-nums text-text-soft sm:text-xs ${
+                  mode === "hours" ? "[writing-mode:vertical-rl] sm:[writing-mode:horizontal-tb]" : ""
+                }`}
+              >
+                {mode === "hours" ? formatHms(value) : value}
               </span>
               <div className="flex h-28 w-full items-end sm:h-40">
                 <motion.div
@@ -71,7 +80,7 @@ export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
                 />
               </div>
               <span className="text-[9px] tracking-[0.1em] text-text-soft sm:text-[10px]">
-                {MONTH_LABELS[i]}
+                {MONTH_LABELS[d.month - 1]}
               </span>
             </div>
           );

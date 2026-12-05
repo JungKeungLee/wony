@@ -66,6 +66,20 @@ export default function StatisticsPage() {
 
         <BroadcastRecordsSection />
 
+        {/* 집계 기준과 출처 - 숫자가 어디서 왔는지 밝히는 작은 안내 문구. */}
+        <p className="mx-auto max-w-2xl break-keep px-6 pb-16 text-center text-[11px] leading-relaxed text-text-soft/60 sm:text-xs">
+          2026년 1~11월 기준 · 방송 기록은 결산표, 다시보기 및 콘텐츠·게임 순위는{" "}
+          <a
+            href="https://www.sooplive.com/station/whiteone325/vod/review?page=1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-text-soft/40 underline-offset-2 transition-colors hover:text-star"
+          >
+            SOOP 다시보기 목록
+          </a>{" "}
+          기준
+        </p>
+
         <ChapterNote lines={["하지만 모든 기억을", "숫자로 표현할 수 있는 것은 아니었습니다."]} />
 
         <NextChapter

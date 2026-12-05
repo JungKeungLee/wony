@@ -234,11 +234,16 @@ export interface QuoteOfTheYearData {
   description: string;
 }
 
+/** 월별 차트 항목. broadcasts/durationSeconds는 결산표, vods는 SOOP 다시보기 목록 기준. */
 export interface MonthlyStat {
   /** 1~12 */
   month: number;
+  /** 방송 횟수 */
   broadcasts: number;
-  hours: number;
+  /** 방송 시간(초). 화면에는 "310:42:07"처럼 시:분:초로 보여준다. */
+  durationSeconds: number;
+  /** 다시보기 편수 */
+  vods: number;
 }
 
 /** STATISTICS 페이지 전체 데이터. src/data/statistics.ts에서 채운다. */
@@ -250,13 +255,34 @@ export interface StatisticsData {
   monthly: MonthlyStat[];
 }
 
-/** LONGEST CONTENT / MOST FEATURED GAMES 공통 순위 항목. */
+/** BROADCAST_STATS_2026.monthly 항목 - MonthlyStat과 같은 모양이다. */
+export type BroadcastMonthStat = MonthlyStat;
+
+/** TOP 3 CONTENT(가장 오래 함께했던 콘텐츠) - 관련 다시보기 전체 재생시간 합계 순위. */
+export interface BroadcastContentRecord {
+  rank: number;
+  name: string;
+  /** 관련 다시보기 편수 */
+  vods: number;
+  /** 관련 다시보기 전체 재생시간 합계(초) */
+  durationSeconds: number;
+}
+
+/** TOP 3 GAME(다시보기에 가장 많이 등장한 게임) - 다시보기 편수 순위. */
+export interface BroadcastGameRecord {
+  rank: number;
+  name: string;
+  vods: number;
+}
+
+/** LONGEST CONTENT / MOST FEATURED GAMES 섹션이 그리는 순위 항목(표시용 문자열). */
 export interface BroadcastRankedRecord {
   rank: number;
   name: string;
-  hours: number;
-  /** 기간("07.13 — 08.10") 또는 VOD 수("41 VODS") 등 순위별 보조 정보. */
-  detail: string;
+  /** 크게 보여줄 값, 예: "265시간 37분 47초" / "51편" */
+  value: string;
+  /** 작게 보여줄 보조 정보, 예: "다시보기 25편" */
+  detail?: string;
 }
 
 export interface MarathonStreamRecord {
@@ -267,46 +293,46 @@ export interface MarathonStreamRecord {
   duration: string;
 }
 
+/** 최장/최단 방송 한 건. */
+export interface BroadcastStreamRecord {
+  durationSeconds: number;
+  /** 예: "4월 23~25일" */
+  dateLabel: string;
+  /** 방송 제목 */
+  title: string;
+}
+
 /**
- * "2026 방송 기록" 섹션 전용 집계 데이터. src/data/broadcastStats.ts의
- * BROADCAST_STATS_2026 값만 바꾸면 카운트업 숫자/포맷된 문구 전체에 반영된다.
- * 2025-12-31 방송은 2026년 집계에서 제외한 값이다.
+ * STATISTICS 페이지의 2026 결산 데이터. src/data/broadcastStats.ts의 BROADCAST_STATS_2026
+ * 한 곳에서만 관리하며, 합계·평균·최대 달은 monthly에서 계산한 값이다.
  */
 export interface BroadcastStats2026 {
+  /** 예: "2026년 1~11월" */
+  periodLabel: string;
+  monthly: BroadcastMonthStat[];
+
+  /** 다시보기 편수 합계 */
   vodCount: number;
-  broadcastDays: number;
-  totalHours: number;
-  totalMinutes: number;
-  averageHours: number;
-  averageMinutes: number;
+  /** 방송 횟수 합계(방송일 수가 아님) */
+  broadcastCount: number;
+  totalSeconds: number;
+  averageSeconds: number;
+  /** 방송 시간이 가장 길었던 달 */
+  mostActiveMonth: BroadcastMonthStat;
+  /** 다시보기가 가장 많았던 달 */
+  mostVodsMonth: BroadcastMonthStat;
 
-  mostActiveMonth: {
-    /** 예: "AUGUST" */
-    month: string;
-    hours: number;
-    /** 예: "가장 오래 함께했던 달" */
-    descriptionKo: string;
-  };
+  contents: BroadcastContentRecord[];
+  games: BroadcastGameRecord[];
+  longestStream: BroadcastStreamRecord;
+  shortestStream: BroadcastStreamRecord;
 
-  /** LONGEST CONTENT - 콘텐츠 진행 기간의 방송시간 기준 집계. */
-  contents: BroadcastRankedRecord[];
-  /** MOST FEATURED GAMES - VOD 제목에 등장한 게임 기준 집계. */
-  games: BroadcastRankedRecord[];
+  /** 24시간 이상 방송 목록. 비어 있으면 MARATHON STREAMS 섹션을 표시하지 않는다. */
   marathonStreams: MarathonStreamRecord[];
-
-  longestStream: {
-    /** "HH:MM:SS" */
-    duration: string;
-    /** 예: "2026.08.07" */
-    date: string;
-    /** 줄바꿈은 "\n"으로 표현한다. */
-    quote: string;
+  /** "조금 더 자세히" 보조 기록. 없으면 MORE RECORDS 블록을 표시하지 않는다. */
+  moreRecords?: {
+    over10HoursCount: number;
+    over12HoursCount: number;
+    under3HoursCount: number;
   };
-
-  // 기존 "MORE RECORDS" 보조 기록 - 작은 에필로그 블록에 그대로 남겨둔다.
-  over10HoursCount: number;
-  over12HoursCount: number;
-  under3HoursCount: number;
-  shortestMinutes: number;
-  shortestSeconds: number;
 }

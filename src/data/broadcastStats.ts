@@ -1,62 +1,83 @@
-import type { BroadcastStats2026 } from "@/lib/types";
+import type { BroadcastMonthStat, BroadcastStats2026 } from "@/lib/types";
 
 /**
- * 2026년 방송 기록 집계 데이터("BY THE NUMBERS" 이후 스토리텔링 섹션 전용).
- * 2025-12-31 방송은 2026년 집계에서 제외한 값이다.
+ * 2026년 방송 결산(1월 1일 ~ 11월 30일). STATISTICS 페이지의 숫자는 전부 이 파일에서 나온다.
  *
- * 12월에 최종 데이터가 확정되면 이 객체의 숫자만 바꾸면 된다 - 카운트업 숫자,
- * 순위, 포맷된 문구 전부 여기 숫자/문자열에서 그대로 가져다 쓴다.
+ * - 방송 횟수·방송 시간·최장·최단: 결산표 기준
+ * - 다시보기 편수, 콘텐츠·게임 순위: SOOP 다시보기 목록 기준(클립·업로드 영상 제외)
+ *   https://www.sooplive.com/station/whiteone325/vod/review?page=1
  *
- * LONGEST CONTENT(contents)/MOST FEATURED GAMES(games)의 시간은 해당
- * 콘텐츠·게임의 "순수 플레이 시간"이 아니라, 그 콘텐츠가 진행된 기간(또는 VOD
- * 제목에 그 게임이 등장한 방송)의 방송시간을 기준으로 집계한 값이다 - 화면에도
- * 이 집계 기준을 작은 설명으로 반드시 함께 보여준다.
+ * 합계·평균·가장 오래 함께한 달·다시보기가 가장 많았던 달은 아래 monthly에서 계산한다 -
+ * 숫자를 여러 곳에 따로 적지 않아 카드끼리 어긋날 일이 없다. 12월 결산이 나오면 monthly에
+ * 한 줄을 추가하고 최장/최단·순위만 바꾸면 된다.
  */
+
+/** "310:42:07" 같은 시:분:초 문자열을 초로 바꾼다(시는 24시간을 넘어도 그대로 누적). */
+function hms(value: string): number {
+  const [h, m, s] = value.split(":").map(Number);
+  return h * 3600 + m * 60 + s;
+}
+
+const MONTHLY: BroadcastMonthStat[] = [
+  { month: 1, broadcasts: 30, durationSeconds: hms("310:42:07"), vods: 31 },
+  { month: 2, broadcasts: 28, durationSeconds: hms("296:31:15"), vods: 28 },
+  { month: 3, broadcasts: 29, durationSeconds: hms("334:05:23"), vods: 29 },
+  { month: 4, broadcasts: 23, durationSeconds: hms("322:08:37"), vods: 28 },
+  { month: 5, broadcasts: 26, durationSeconds: hms("352:19:24"), vods: 39 },
+  { month: 6, broadcasts: 27, durationSeconds: hms("301:48:42"), vods: 28 },
+  { month: 7, broadcasts: 25, durationSeconds: hms("254:28:11"), vods: 34 },
+  { month: 8, broadcasts: 21, durationSeconds: hms("353:07:22"), vods: 31 },
+  { month: 9, broadcasts: 28, durationSeconds: hms("248:09:56"), vods: 31 },
+  { month: 10, broadcasts: 30, durationSeconds: hms("305:40:33"), vods: 38 },
+  { month: 11, broadcasts: 27, durationSeconds: hms("262:54:03"), vods: 27 },
+];
+
+const broadcastCount = MONTHLY.reduce((sum, m) => sum + m.broadcasts, 0);
+const totalSeconds = MONTHLY.reduce((sum, m) => sum + m.durationSeconds, 0);
+const pickMax = (key: "durationSeconds" | "vods") =>
+  MONTHLY.reduce((best, m) => (m[key] > best[key] ? m : best), MONTHLY[0]);
+
 export const BROADCAST_STATS_2026: BroadcastStats2026 = {
-  vodCount: 280,
-  broadcastDays: 233,
-  totalHours: 2762,
-  totalMinutes: 8,
-  averageHours: 9,
-  averageMinutes: 52,
+  periodLabel: "2026년 1~11월",
+  monthly: MONTHLY,
 
-  mostActiveMonth: {
-    month: "AUGUST",
-    hours: 351,
-    descriptionKo: "가장 오래 함께했던 달",
-  },
+  vodCount: MONTHLY.reduce((sum, m) => sum + m.vods, 0),
+  broadcastCount,
+  totalSeconds,
+  /** 총 방송시간 ÷ 방송 횟수, 초 단위 반올림 */
+  averageSeconds: Math.round(totalSeconds / broadcastCount),
+  mostActiveMonth: pickMax("durationSeconds"),
+  mostVodsMonth: pickMax("vods"),
 
+  /** 관련 다시보기의 전체 재생시간 합계 순위(합방·후열이 들어간 영상도 전체 재생시간 합산). */
   contents: [
-    { rank: 1, name: "삼국지 서버", hours: 319, detail: "07.13 — 08.10" },
-    { rank: 2, name: "숲크타", hours: 200, detail: "05.01 — 05.14" },
-    { rank: 3, name: "감놀 · 선릿벨리", hours: 171, detail: "06.03 — 06.18" },
+    { rank: 1, name: "버컴 삼국지 · 촉나라", vods: 25, durationSeconds: hms("265:37:47") },
+    { rank: 2, name: "SBO 야구 · 타요 스타포스", vods: 27, durationSeconds: hms("252:30:00") },
+    { rank: 3, name: "픽크타", vods: 20, durationSeconds: hms("179:39:26") },
   ],
 
+  /** 다시보기 제목의 게임명·약칭·관련 서버명·경기명 기준(시청·응원 방송 포함). SBO는 콘텐츠 순위에 둔다. */
   games: [
-    { rank: 1, name: "MINECRAFT", hours: 405, detail: "41 VODS" },
-    { rank: 2, name: "PUBG", hours: 376, detail: "38 VODS" },
-    { rank: 3, name: "OVERWATCH", hours: 77, detail: "5 VODS" },
-  ],
-
-  marathonStreams: [
-    { date: "02.18", title: "KSL 벌칙", duration: "24H 08M" },
-    { date: "04.23", title: "난전워치 & 팰월드", duration: "25H 54M" },
-    { date: "08.01", title: "삼국지", duration: "27H 31M" },
-    { date: "08.02", title: "삼국지", duration: "27H 30M" },
-    { date: "08.07", title: "삼국지", duration: "48H 30M" },
+    { rank: 1, name: "마인크래프트", vods: 51 },
+    { rank: 2, name: "배틀그라운드", vods: 27 },
+    { rank: 3, name: "리그 오브 레전드", vods: 23 },
   ],
 
   longestStream: {
-    duration: "48:30:11",
-    date: "2026.08.07",
-    quote: "고생했어 촉나라\n고생했다 버컴 꾸한성 💛",
+    durationSeconds: hms("37:41:49"),
+    dateLabel: "4월 23~25일",
+    title: "꾸한성 팰월드 → 금창서버",
+  },
+  shortestStream: {
+    durationSeconds: hms("0:13:41"),
+    dateLabel: "1월 14일",
+    title: "꾸쟌 뿌드컵 응원",
   },
 
-  over10HoursCount: 136,
-  over12HoursCount: 80,
-  under3HoursCount: 24,
-  shortestMinutes: 8,
-  shortestSeconds: 40,
+  // 24시간 이상 방송 목록과 10/12시간 이상·3시간 미만 횟수는 이전(10월 초) 집계라 이번 결산과
+  // 맞지 않아 비워뒀다. 새 결산 수치가 생기면 채우면 되고, 비어 있으면 해당 섹션은 표시하지 않는다.
+  marathonStreams: [],
+  moreRecords: undefined,
 };
 
 /**
@@ -73,4 +94,32 @@ export function formatDuration(hours: number, minutes: number, seconds?: number)
   const s = Math.round(seconds);
   if (h > 0) return `${h.toLocaleString("en-US")}시간 ${m}분 ${s}초`;
   return `${m}분 ${s}초`;
+}
+
+/**
+ * 초를 "3,341시간 55분 33초" / "13분 41초" 형태로 포맷한다(카운트업 중간값도 정수로 내림).
+ * omitZeroSeconds면 "252시간 30분"처럼 0초를 생략한다 - 카운트업 숫자에는 쓰지 않는다
+ * (애니메이션 도중 "초"가 깜빡이며 사라질 수 있다).
+ */
+export function formatSeconds(totalSeconds: number, { omitZeroSeconds = false } = {}): string {
+  const t = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  if (omitZeroSeconds && s === 0 && h > 0) return formatDuration(h, m);
+  return formatDuration(h, m, s);
+}
+
+/** 초를 "310:42:07" 형태로 포맷한다. 시는 24시간을 넘어도 누적 그대로 표시한다. */
+export function formatHms(totalSeconds: number): string {
+  const t = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** 월 번호를 "8월" 형태로. */
+export function formatMonthKo(month: number): string {
+  return `${month}월`;
 }

@@ -34,7 +34,9 @@ export default function RecordCard({
         <p className="font-display text-lg text-star sm:text-xl">{badge}</p>
       )}
 
-      <p className="font-display whitespace-nowrap text-3xl text-text sm:text-4xl">
+      {/* "37시간 41분 49초"처럼 긴 값도 카드 폭 안에 들어오도록 폭에 따라 글자 크기를 줄이고,
+          그래도 좁으면 어절 단위로 줄바꿈한다(잘리지 않게). */}
+      <p className="font-display break-keep text-[clamp(1.4rem,6.5vw,1.875rem)] text-text sm:text-[clamp(1.4rem,3.4vw,2.25rem)]">
         {value}
       </p>
 

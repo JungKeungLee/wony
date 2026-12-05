@@ -3,9 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 import RankedRecordSection from "./RankedRecordSection";
-import { BROADCAST_STATS_2026, formatDuration } from "@/data/broadcastStats";
+import { BROADCAST_STATS_2026, formatHms, formatSeconds } from "@/data/broadcastStats";
+import type { BroadcastRankedRecord } from "@/lib/types";
 
 const stats = BROADCAST_STATS_2026;
+
+const MONTH_NAMES_EN = [
+  "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+  "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+];
+
+/** 가장 오래 함께했던 콘텐츠 - 관련 다시보기 전체 재생시간 합계 순위 */
+const CONTENT_ITEMS: BroadcastRankedRecord[] = stats.contents.map((c) => ({
+  rank: c.rank,
+  name: c.name,
+  value: formatSeconds(c.durationSeconds, { omitZeroSeconds: true }),
+  detail: `다시보기 ${c.vods}편`,
+}));
+
+/** 다시보기에 가장 많이 등장한 게임 - 다시보기 편수 순위 */
+const GAME_ITEMS: BroadcastRankedRecord[] = stats.games.map((g) => ({
+  rank: g.rank,
+  name: g.name,
+  value: `${g.vods}편`,
+}));
 
 /** 카드 UI 없이 숫자만 크게 보여주는 간단한 count-up (MOST ACTIVE MONTH의
  * 351, MARATHON STREAMS의 5). StatCard처럼 once-only + prefers-reduced-motion
@@ -31,7 +52,7 @@ function useBareCountUp(target: number, isInView: boolean) {
 function MostActiveMonthSection() {
   const ref = useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
-  const hours = useBareCountUp(stats.mostActiveMonth.hours, isInView);
+  const hours = useBareCountUp(Math.floor(stats.mostActiveMonth.durationSeconds / 3600), isInView);
 
   return (
     <motion.section
@@ -43,10 +64,10 @@ function MostActiveMonthSection() {
     >
       <span className="font-display text-xs tracking-[0.4em] text-star">MOST ACTIVE MONTH</span>
       <p className="font-display text-5xl tracking-wide text-text sm:text-7xl">
-        {stats.mostActiveMonth.month}
+        {MONTH_NAMES_EN[stats.mostActiveMonth.month - 1]}
       </p>
       <p className="font-display text-xl text-star sm:text-2xl">{Math.round(hours)} HOURS</p>
-      <p className="font-serif-kr break-keep text-text-soft">{stats.mostActiveMonth.descriptionKo}</p>
+      <p className="font-serif-kr break-keep text-text-soft">가장 오래 함께했던 달</p>
     </motion.section>
   );
 }
@@ -102,11 +123,11 @@ function LongestStreamHighlight() {
     >
       <span className="font-display text-xs tracking-[0.4em] text-star">LONGEST STREAM</span>
       <p className="font-display text-6xl tracking-wide text-text drop-shadow-[0_0_18px_rgba(255,230,167,0.2)] sm:text-8xl">
-        {stats.longestStream.duration}
+        {formatHms(stats.longestStream.durationSeconds)}
       </p>
-      <p className="text-xs tracking-[0.15em] text-text-soft">{stats.longestStream.date}</p>
+      <p className="text-xs tracking-[0.15em] text-text-soft">{stats.longestStream.dateLabel}</p>
       <p className="font-serif-kr whitespace-pre-line break-keep text-base italic leading-relaxed text-text sm:text-lg">
-        {stats.longestStream.quote}
+        {stats.longestStream.title}
       </p>
     </motion.section>
   );
@@ -125,6 +146,8 @@ function MiniRecord({ value, label }: { value: string; label: string }) {
  * 에필로그 블록으로 유지한다 - 새 스토리텔링 흐름(월간 -> 콘텐츠 -> 게임 ->
  * 마라톤 -> 최장 방송)을 방해하지 않도록 맨 마지막, 작게 배치했다. */
 function MoreRecordsEpilogue() {
+  const more = stats.moreRecords;
+  if (!more) return null;
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
@@ -138,11 +161,11 @@ function MoreRecordsEpilogue() {
         <p className="font-serif-kr break-keep text-sm text-text-soft">조금 더 자세히 보면</p>
       </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <MiniRecord value={`${stats.over10HoursCount}회`} label="10시간 이상 방송" />
-        <MiniRecord value={`${stats.over12HoursCount}회`} label="12시간 이상 방송" />
-        <MiniRecord value={`${stats.under3HoursCount}회`} label="3시간 미만 방송" />
+        <MiniRecord value={`${more.over10HoursCount}회`} label="10시간 이상 방송" />
+        <MiniRecord value={`${more.over12HoursCount}회`} label="12시간 이상 방송" />
+        <MiniRecord value={`${more.under3HoursCount}회`} label="3시간 미만 방송" />
         <MiniRecord
-          value={formatDuration(0, stats.shortestMinutes, stats.shortestSeconds)}
+          value={formatSeconds(stats.shortestStream.durationSeconds)}
           label="가장 짧은 방송"
         />
       </div>
@@ -168,18 +191,19 @@ export default function BroadcastRecordsSection() {
       <RankedRecordSection
         title="LONGEST CONTENT"
         subtitle="가장 오래 함께했던 콘텐츠"
-        items={stats.contents}
-        footnote="콘텐츠 진행 기간의 방송시간을 기준으로 집계"
+        items={CONTENT_ITEMS}
+        footnote="관련 다시보기의 전체 재생시간 합계 기준 · 합방·후열이 들어간 영상도 전체 재생시간을 합산"
       />
 
       <RankedRecordSection
         title="MOST FEATURED GAMES"
-        subtitle="2026 다시보기에 가장 많이 등장한 게임"
-        items={stats.games}
-        footnote="VOD 제목에 등장한 게임을 기준으로 집계"
+        subtitle="다시보기에 가장 많이 등장한 게임"
+        items={GAME_ITEMS}
+        footnote="다시보기 제목의 게임명·약칭·관련 서버명·경기명 기준 · 시청·응원 방송 포함"
       />
 
-      <MarathonStreamsSection />
+      {/* 24시간 이상 방송 목록은 새 결산 수치가 있을 때만 보여준다. */}
+      {stats.marathonStreams.length > 0 && <MarathonStreamsSection />}
       <LongestStreamHighlight />
       <MoreRecordsEpilogue />
     </>

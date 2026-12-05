@@ -1,7 +1,7 @@
 "use client";
 
 import StatCard from "./StatCard";
-import { BROADCAST_STATS_2026 } from "@/data/broadcastStats";
+import { BROADCAST_STATS_2026, formatSeconds } from "@/data/broadcastStats";
 import type { HighlightStat } from "@/lib/types";
 
 /**
@@ -18,26 +18,29 @@ const BY_THE_NUMBERS: HighlightStat[] = [
     value: BROADCAST_STATS_2026.vodCount,
     label: "VODS",
     description: "2026년 방송 다시보기",
+    format: (v) => `${Math.round(v).toLocaleString("en-US")}편`,
   },
   {
-    value: BROADCAST_STATS_2026.broadcastDays,
-    label: "DAYS ON AIR",
-    description: "워니가 방송을 켠 날",
+    // 294는 방송일 수가 아니라 방송 횟수다(하루에 두 번 켠 날도 있음).
+    value: BROADCAST_STATS_2026.broadcastCount,
+    label: "ON AIR",
+    description: "워니가 방송을 켠 횟수",
+    format: (v) => `${Math.round(v).toLocaleString("en-US")}회`,
   },
   {
-    value: BROADCAST_STATS_2026.totalHours,
+    // 초 단위로 카운트업해서 "3,341시간 55분 33초"까지 그대로 보여준다.
+    value: BROADCAST_STATS_2026.totalSeconds,
     label: "TOGETHER",
     description: "함께한 총 방송시간",
-    format: (v) => `${Math.round(v).toLocaleString("en-US")}H`,
+    format: (v) => formatSeconds(v),
+    // 좁은 2단(모바일) 카드에서는 "3,341시간 / 55분 33초"처럼 어절 단위로 줄바꿈된다.
+    allowWrap: true,
   },
   {
-    value: BROADCAST_STATS_2026.averageHours,
-    secondaryValue: BROADCAST_STATS_2026.averageMinutes,
+    value: BROADCAST_STATS_2026.averageSeconds,
     label: "AVERAGE",
-    description: "방송을 켜면 평균 이만큼",
-    format: (h, m) => `${Math.round(h)}H ${Math.round(m)}M`,
-    // "9H 52M"은 공백에서 자연스럽게 두 줄(9H / 52M)로 꺾여도 괜찮다 -
-    // 평균이 10시간을 넘어가도(예: "10H 15M") 한 줄을 억지로 유지하지 않는다.
+    description: "방송 한 번에 평균",
+    format: (v) => formatSeconds(v),
     allowWrap: true,
   },
 ];

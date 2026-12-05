@@ -48,8 +48,8 @@ export default function RankedRecordSection({
               {String(item.rank).padStart(2, "0")}
             </span>
             <p className="font-serif-kr break-keep text-lg text-text sm:text-xl">{item.name}</p>
-            <p className="font-display text-2xl text-star sm:text-3xl">{item.hours}H</p>
-            <p className="text-xs text-text-soft">{item.detail}</p>
+            <p className="font-display break-keep text-xl text-star sm:text-2xl">{item.value}</p>
+            {item.detail && <p className="text-xs text-text-soft">{item.detail}</p>}
           </div>
         ))}
       </motion.div>

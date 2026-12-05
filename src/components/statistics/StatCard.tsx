@@ -79,7 +79,7 @@ export default function StatCard({
           // 바로 앞뒤에서 카드 폭이 갑자기 좁아져 오히려 넘칠 수 있다.
           <p
             className={`font-display text-text text-[clamp(1.1rem,5.8vw,1.8rem)] sm:text-[clamp(1.1rem,3vw,2.1rem)] ${
-              allowWrap ? "" : "whitespace-nowrap"
+              allowWrap ? "break-keep" : "whitespace-nowrap"
             }`}
           >
             {formatted}
