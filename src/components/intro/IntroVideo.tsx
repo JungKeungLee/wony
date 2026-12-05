@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { preload } from "react-dom";
 import { motion } from "framer-motion";
 import { HERO_BACKGROUND_IMAGE, INTRO_VIDEO_SRC } from "@/lib/constants";
@@ -30,12 +30,38 @@ interface IntroVideoProps {
  */
 export default function IntroVideo({ ref, active, onFinished }: IntroVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
   const finishedRef = useRef(false);
   // 부모가 매 렌더마다 새 함수를 넘겨도 한 번만 끝나도록 ref로 둔다.
   const onFinishedRef = useRef(onFinished);
   useEffect(() => {
     onFinishedRef.current = onFinished;
   }, [onFinished]);
+
+  function syncVolume() {
+    const video = videoRef.current;
+    if (!video) return;
+    setVolume(video.volume);
+    setMuted(video.muted);
+  }
+
+  function changeVolume(value: number) {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = value;
+    video.muted = value === 0;
+    syncVolume();
+  }
+
+  function toggleMute() {
+    const video = videoRef.current;
+    if (!video) return;
+    const isSilent = video.muted || video.volume === 0;
+    if (video.volume === 0) video.volume = 1;
+    video.muted = !isSilent;
+    syncVolume();
+  }
 
   function finish() {
     if (finishedRef.current) return;
@@ -81,6 +107,7 @@ export default function IntroVideo({ ref, active, onFinished }: IntroVideoProps)
         preload="auto"
         disablePictureInPicture
         controlsList="nodownload noplaybackrate nofullscreen"
+        onVolumeChange={syncVolume}
         onEnded={finish}
         onError={() => {
           // src를 넣기 전(재생 버튼 전)에는 오류가 날 일이 없지만, 혹시 모를 경우는 무시한다.
@@ -89,14 +116,38 @@ export default function IntroVideo({ ref, active, onFinished }: IntroVideoProps)
         className="h-full w-full object-contain"
       />
 
-      <button
-        type="button"
-        onClick={finish}
-        tabIndex={active ? 0 : -1}
-        className="absolute right-4 top-4 z-10 text-[11px] tracking-[0.25em] text-text-soft/70 transition-colors hover:text-text sm:right-6 sm:top-6"
-      >
-        건너뛰기
-      </button>
+      {active && (
+        <div className="absolute right-4 top-4 z-10 flex items-center gap-3 rounded-full bg-black/75 px-3 text-white sm:right-6 sm:top-6">
+          <div role="group" aria-label="인트로 소리" className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label="인트로 음소거"
+              aria-pressed={muted || volume === 0}
+              className="min-h-11 whitespace-nowrap text-xs"
+            >
+              {muted || volume === 0 ? "음소거 해제" : "음소거"}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={muted ? 0 : Math.round(volume * 100)}
+              onChange={(event) => changeVolume(event.currentTarget.valueAsNumber / 100)}
+              aria-label="인트로 볼륨"
+              className="h-11 w-20 accent-white sm:w-28"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={finish}
+            className="min-h-11 whitespace-nowrap text-xs"
+          >
+            건너뛰기
+          </button>
+        </div>
+      )}
     </motion.div>
   );
 }
