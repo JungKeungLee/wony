@@ -30,6 +30,8 @@ interface IntroVideoProps {
  */
 export default function IntroVideo({ ref, active, onFinished }: IntroVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeButtonRef = useRef<HTMLButtonElement>(null);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const finishedRef = useRef(false);
@@ -128,16 +130,38 @@ export default function IntroVideo({ ref, active, onFinished }: IntroVideoProps)
             >
               {muted || volume === 0 ? "음소거 해제" : "음소거"}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={muted ? 0 : Math.round(volume * 100)}
-              onChange={(event) => changeVolume(event.currentTarget.valueAsNumber / 100)}
-              aria-label="인트로 볼륨"
-              className="h-11 w-20 accent-white sm:w-28"
-            />
+            <button
+              ref={volumeButtonRef}
+              type="button"
+              aria-expanded={volumeOpen}
+              onClick={() => setVolumeOpen((open) => !open)}
+              className="min-h-11 whitespace-nowrap text-xs"
+            >
+              볼륨
+            </button>
+            {volumeOpen && (
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={muted ? 0 : Math.round(volume * 100)}
+                onChange={(event) => changeVolume(event.currentTarget.valueAsNumber / 100)}
+                onPointerUp={() => {
+                  setVolumeOpen(false);
+                  volumeButtonRef.current?.focus();
+                }}
+                onPointerCancel={() => setVolumeOpen(false)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" && event.key !== "Enter") return;
+                  event.preventDefault();
+                  setVolumeOpen(false);
+                  volumeButtonRef.current?.focus();
+                }}
+                aria-label="인트로 볼륨"
+                className="h-11 w-20 accent-white sm:w-28"
+              />
+            )}
           </div>
           <button
             type="button"
