@@ -37,26 +37,8 @@ export const HERO_BACKGROUND_IMAGE: string | null = "/images/hero/main.webp";
 export const HERO_IMAGE_FOCAL_POINT = "center";
 
 /**
- * 사이트 첫 진입 인트로 영상 경로('인트로 재생'을 누르면 소리와 함께 재생, 끝나면 메인).
- * 파일이 없거나 재생에 실패해도 메인으로 자연스럽게 넘어간다.
- * (cloudflare 브랜치: 새 인트로 원본(4K 3840x2160, 5분 20.9초, 627MB - 저장소 밖에 보관)을
- *  1280x720 / 30fps / AAC 스테레오 96kbps로 2-pass(평균 500kbps) 인코딩하고 faststart를
- *  적용한 파일 - 22.6MiB. Workers 정적 파일은 파일당 25MiB 제한이 있고 Range를 지원하지
- *  않아, 크기를 그 안에 맞추고 faststart로 앞부분만 받아도 재생이 시작되게 했다.
- *  파일 내용을 바꿀 때는 이름(-v3)도 바꿔 브라우저 캐시가 옛 파일을 쓰지 않게 한다.)
- */
-export const INTRO_VIDEO_SRC = "/video/wony-intro-v3.mp4";
-
-/**
- * 오프닝 스마트폰 단계의 HOME 화면 이미지(원본 phone-home.png와 같은 해상도로 빌드 시 생성한
- * WebP - scripts/optimize-static-images.mjs). 영상 단계에서 미리 받아두는 쪽과 PhoneIntro가
- * 같은 경로를 써야 중복 다운로드가 생기지 않으므로 이 상수 하나만 쓴다.
- */
-export const PHONE_HOME_IMAGE_SRC = "/images/phone-home.webp";
-
-/**
  * SURPRISE 페이지 맨 마지막(진짜 엔딩) 영상 경로. 실제 파일은
- * public/video/surprise-ending.mp4(INTRO_VIDEO_SRC와 같은 폴더)에 있다 - "videos"가
+ * public/video/surprise-ending.mp4에 있다 - "videos"가
  * 아니라 "video" 단수형이니 착각하지 않는다. 파일이 없거나 재생에 실패해도 사이트
  * 동작에는 영향이 없다(그 구간을 그냥 넘어간다).
  * (cloudflare 브랜치: 원본 surprise-ending.mp4를 같은 1920x1080/30fps/20.3초, 오디오는 원본
