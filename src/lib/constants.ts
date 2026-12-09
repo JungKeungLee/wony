@@ -41,11 +41,11 @@ export const HERO_IMAGE_FOCAL_POINT = "center";
  * public/video/surprise-ending.mp4에 있다 - "videos"가
  * 아니라 "video" 단수형이니 착각하지 않는다. 파일이 없거나 재생에 실패해도 사이트
  * 동작에는 영향이 없다(그 구간을 그냥 넘어간다).
- * (cloudflare 브랜치: 원본 surprise-ending.mp4를 같은 1920x1080/30fps/20.3초, 오디오는 원본
- *  그대로 복사해 CRF 23으로 재인코딩하고 faststart를 적용한 파일 - 18.65MB -> 9.92MB.
+ * (cloudflare 브랜치: 새 마무리 영상(1920x1080/30fps/39.1초, 68.0MB)을 같은 해상도·프레임으로,
+ *  오디오는 원본 그대로 복사해 CRF 23으로 재인코딩하고 faststart를 적용한 파일 - 8.42MB(VMAF 평균 95).
  *  /surprise 진입 시점부터 미리 내려받는다(SurpriseEndingVideo). 내용을 바꿀 때는 이름도 바꾼다.)
  */
-export const SURPRISE_ENDING_VIDEO_SRC = "/video/surprise-ending-v2.mp4";
+export const SURPRISE_ENDING_VIDEO_SRC = "/video/surprise-ending-v3.mp4";
 
 /**
  * contribute(참여용 사전 공개) 모드의 참여 기간 표시 문구. 화면에는
