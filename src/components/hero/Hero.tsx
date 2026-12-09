@@ -56,7 +56,7 @@ export default function Hero() {
 
   return (
     <section className="relative isolate flex h-svh flex-col items-center justify-center overflow-hidden bg-bg px-6 text-center">
-      {intro === "play" && <MainStarIntro anchorRef={titleRef} onDone={() => setIntro("finished")} />}
+      {intro === "play" && <MainStarIntro onDone={() => setIntro("finished")} />}
       {/* 첫 방문 연출 중에는 홈 조각이 날아와 다이아 자리에서 반짝이므로, 다이아 자체의 반짝임은 생략한다. */}
       <HiddenStar
         id="home"

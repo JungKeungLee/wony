@@ -1,26 +1,48 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ALL_STAR_IDS, type StarId } from "@/context/StarCollectionContext";
-import { GoldStar, StarShard } from "./starShapes";
+import { GoldStar, GoldStarPiece, STAR_CRACK_PATHS, STAR_PIECE_CENTERS, StarShard } from "./starShapes";
 
-/**
- * 메인 첫 방문 연출 타이밍(초). 약 3초.
- * 큰 금빛 별 등장(APPEAR) -> 빛이 차오름(CHARGE) -> SPLIT_AT에 일곱 조각으로 갈라져
- * 짧은 빛의 궤적을 남기며 각 수집 위치에 대응하는 메뉴로 FLY 동안 날아가고 -> 도착 지점이 한 번 반짝.
- */
-const APPEAR = 0.5;
-const SPLIT_AT = 1.25;
-const FLY = 1.15;
-const FLY_STAGGER = 0.035;
-const ARRIVE_SPARK = 0.55;
-export const MAIN_STAR_INTRO_TOTAL = SPLIT_AT + FLY + FLY_STAGGER * 6 + ARRIVE_SPARK;
+/** 검은 화면 멘트. hold는 문구가 다 나타나 읽을 수 있게 된 순간부터 머무는 시간(초) - 합계 7초. */
+export const INTRO_CAPTIONS: { lines: string[]; hold: number }[] = [
+  { lines: ["2026년 워니와 함께한 시간을 돌아봅니다."], hold: 1 },
+  { lines: ["웃음이 터져 한참을 웃던 날도,", "손에 땀을 쥐고 함께 응원하던 밤도 있었어요."], hold: 2 },
+  { lines: ["별일 없이 이야기를 나누던 날까지,", "돌아보니 다시 보고 싶은 순간들이 참 많았습니다."], hold: 2 },
+  {
+    lines: ["워니와 함께한 기억이 일곱 조각으로 흩어졌습니다.", "2026년을 되돌아보며 7개의 조각을 찾으러 떠나세요."],
+    hold: 2,
+  },
+];
 
-/** 조각 하나에 붙는 빛의 궤적(뒤따르는 잔상 수와 간격). */
-const TRAIL_COUNT = 4;
-const TRAIL_LAG = 0.045;
+/** 연출 타이밍(초). */
+const START_PAUSE = 0.4;
+const CAPTION_IN = 0.6;
+const CAPTION_OUT = 0.4;
+const STAR_APPEAR = 0.6;
+const SHAKE = 2.0;
+const OVERLAY_FADE = 0.7;
+const FLY = 1.4;
+const FLY_STAGGER = 0.05;
+const ARRIVE_SPARK = 0.5;
+
+/** 문구 i가 화면에 들어오기 시작하는 시각. 앞 문구가 사라진(CAPTION_OUT) 뒤에 나타난다. */
+function captionTimeline() {
+  const starts: number[] = [];
+  let t = START_PAUSE;
+  INTRO_CAPTIONS.forEach((c, i) => {
+    starts.push(t);
+    const readable = t + (i === 0 ? 0 : CAPTION_OUT) + CAPTION_IN;
+    t = readable + c.hold;
+  });
+  return { starts, end: t };
+}
+const CAPTIONS = captionTimeline();
+const STAR_AT = CAPTIONS.end + CAPTION_OUT;
+const SPLIT_AT = STAR_AT + STAR_APPEAR + SHAKE;
+const INTRO_TOTAL = SPLIT_AT + FLY + FLY_STAGGER * 6 + ARRIVE_SPARK;
 
 /** 수집 위치(StarId) -> 대응하는 메뉴 주소. 홈 조각은 메뉴 대신 메인의 수집용 다이아로 간다. */
 const STAR_MENU_HREF: Record<StarId, string> = {
@@ -33,14 +55,11 @@ const STAR_MENU_HREF: Record<StarId, string> = {
   video: "/videos",
 };
 
-interface Point {
-  x: number;
-  y: number;
-}
+type Point = { x: number; y: number };
 
 /**
- * 조각이 날아갈 화면 좌표. PC는 메뉴 항목, 모바일처럼 메뉴가 접혀 있으면 메뉴 버튼으로 모인다.
- * 홈 조각은 기존 수집용 다이아(이미 모았으면 로고)로 간다.
+ * 조각이 날아갈 화면 좌표. 홈 조각은 메인의 수집용 다이아(이미 모았으면 로고)로,
+ * 나머지는 PC에서는 각 메뉴, 모바일처럼 메뉴가 접혀 있으면 ≡ 메뉴 버튼으로 간다.
  */
 function findTarget(id: StarId): Point {
   const center = (el: Element | null): Point | null => {
@@ -59,24 +78,48 @@ function findTarget(id: StarId): Point {
     const logo = center(document.querySelector('header a[href="/"]'));
     if (logo) return logo;
   }
-  const toggle = center(document.querySelector('header button[aria-expanded]'));
+  const toggle = center(document.querySelector("header button[aria-expanded]"));
   if (toggle) return toggle;
   return { x: window.innerWidth - 30, y: 32 };
 }
 
+/** 큰 별 크기 - 화면 가로폭의 절반, 단 세로로도 별 전체가 보이게 제한한다. */
+function starSize() {
+  return Math.round(Math.min(window.innerWidth * 0.5, window.innerHeight * 0.72));
+}
+
+/** 처음엔 작게, 끝으로 갈수록 크게 흔들리는 떨림 키프레임. */
+function shakeFrames(size: number) {
+  const n = 28;
+  const xs: number[] = [];
+  const rs: number[] = [];
+  for (let k = 0; k <= n; k++) {
+    const p = k / n;
+    const amp = 0.004 + 0.028 * p * p;
+    const sign = k % 2 === 0 ? 1 : -1;
+    xs.push(k === n ? 0 : sign * amp * size * (0.75 + ((k * 37) % 10) / 40));
+    rs.push(k === n ? 0 : -sign * (0.4 + 4.5 * p * p));
+  }
+  return { xs, rs };
+}
+
+type Phase = "captions" | "star" | "split";
+
 interface MainStarIntroProps {
-  /** 별이 나타날 기준 - WONY 제목. 별은 제목 바로 위에 뜬다. */
-  anchorRef: RefObject<HTMLElement | null>;
   onDone: () => void;
 }
 
 /**
- * 메인 첫 방문에 한 번만 재생되는 "큰 별이 일곱 조각으로 흩어지는" 연출.
- * 화면 전체를 덮는 레이어지만 pointer-events가 없어 연출 중에도 메뉴를 누를 수 있다.
- * 별 수집 상태는 읽지도 바꾸지도 않는다(연출로 수집 개수가 늘지 않는다).
+ * 메인 첫 방문에 한 번만 재생되는 연출(약 15초).
+ * 검은 화면 멘트 4개(합계 7초) -> 큰 금빛 별 등장 -> 2초간 점점 크게 흔들리며 금빛 균열이 번짐
+ * -> 균열을 따라 정확히 7조각으로 갈라지고, 그 순간 검은 화면이 걷히며 메인과 메뉴가 드러남
+ * -> 조각이 각 수집 위치에 대응하는 메뉴(홈은 다이아)로 날아가 닿는 곳마다 한 번 반짝.
+ * 검은 화면이 뜨는 순간부터 '건너뛰기'로 바로 메인을 볼 수 있다. 별 수집 상태는 바꾸지 않는다.
  */
-export default function MainStarIntro({ anchorRef, onDone }: MainStarIntroProps) {
-  const [origin, setOrigin] = useState<{ x: number; y: number; size: number } | null>(null);
+export default function MainStarIntro({ onDone }: MainStarIntroProps) {
+  const [phase, setPhase] = useState<Phase>("captions");
+  const [caption, setCaption] = useState<number | null>(null);
+  const [size] = useState(starSize);
   const [targets, setTargets] = useState<Point[] | null>(null);
   const onDoneRef = useRef(onDone);
 
@@ -85,123 +128,175 @@ export default function MainStarIntro({ anchorRef, onDone }: MainStarIntroProps)
   });
 
   useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      const r = anchorRef.current?.getBoundingClientRect();
-      const size = window.innerWidth < 640 ? 84 : 120;
-      const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
-      // 제목이 아직 살짝 아래(등장 효과)에 있어도 위쪽 여유를 두고 띄운다.
-      const y = r ? Math.max(size * 0.8 + 72, r.top - size * 0.7) : window.innerHeight * 0.3;
-      setOrigin({ x, y, size });
+    const timers: number[] = [];
+    const at = (sec: number, fn: () => void) => timers.push(window.setTimeout(fn, sec * 1000));
+    CAPTIONS.starts.forEach((s, i) => at(s, () => setCaption(i)));
+    at(CAPTIONS.end, () => setCaption(null));
+    at(STAR_AT, () => setPhase("star"));
+    at(SPLIT_AT, () => {
+      setTargets(ALL_STAR_IDS.map(findTarget));
+      setPhase("split");
     });
-    const split = window.setTimeout(() => setTargets(ALL_STAR_IDS.map(findTarget)), SPLIT_AT * 1000 - 30);
-    const done = window.setTimeout(() => onDoneRef.current(), MAIN_STAR_INTRO_TOTAL * 1000);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(split);
-      window.clearTimeout(done);
-    };
-  }, [anchorRef]);
+    at(INTRO_TOTAL, () => onDoneRef.current());
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, []);
 
-  if (!origin) return null;
-  const { x, y, size } = origin;
+  const skip = () => onDoneRef.current();
+  const shake = shakeFrames(size);
+  const vw = typeof window === "undefined" ? 0 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 0 : window.innerHeight;
+  const box = { left: (vw - size) / 2, top: (vh - size) / 2 };
 
   return createPortal(
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-[45] overflow-hidden">
-      {/* 차오르는 금빛 후광 - 갈라지는 순간 한 번 확 번지고 사라진다. */}
+    <>
+      {/* 검은 화면 - 멘트와 큰 별이 이 위에 뜨고, 별이 갈라지는 순간 걷힌다. */}
       <motion.div
-        className="absolute rounded-full"
-        style={{
-          left: x - size * 1.6,
-          top: y - size * 1.6,
-          width: size * 3.2,
-          height: size * 3.2,
-          background: "radial-gradient(circle, rgba(255,236,170,0.75) 0%, rgba(255,214,120,0.32) 38%, transparent 70%)",
-        }}
-        initial={{ opacity: 0, scale: 0.4 }}
-        animate={{ opacity: [0, 0.45, 0.9, 1, 0], scale: [0.4, 0.7, 1, 1.5, 1.9] }}
-        transition={{ duration: SPLIT_AT + 0.6, times: [0, 0.3, 0.68, 0.7, 1], ease: "easeOut" }}
-      />
-
-      {/* 큰 금빛 별 - 나타나 빛이 차오른 뒤 갈라지는 순간 사라진다. */}
-      <motion.div
-        className="absolute"
-        style={{ left: x - size / 2, top: y - size / 2, width: size, height: size }}
-        initial={{ opacity: 0, scale: 0.4, rotate: -18 }}
-        animate={{
-          opacity: [0, 1, 1, 1, 0],
-          scale: [0.4, 1, 1.04, 1.14, 0.7],
-          rotate: [-18, 0, 0, 0, 0],
-          filter: [
-            "brightness(1) drop-shadow(0 0 6px rgba(255,220,140,0.5))",
-            "brightness(1) drop-shadow(0 0 10px rgba(255,220,140,0.6))",
-            "brightness(1.15) drop-shadow(0 0 18px rgba(255,226,150,0.85))",
-            "brightness(1.5) drop-shadow(0 0 30px rgba(255,236,180,1))",
-            "brightness(1.8) drop-shadow(0 0 34px rgba(255,236,180,1))",
-          ],
-        }}
-        transition={{
-          duration: SPLIT_AT + 0.12,
-          times: [0, APPEAR / (SPLIT_AT + 0.12), 0.7, SPLIT_AT / (SPLIT_AT + 0.12), 1],
-          ease: "easeOut",
-        }}
+        role="dialog"
+        aria-label="첫 방문 인트로"
+        className={`fixed inset-0 z-[60] bg-black ${phase === "split" ? "pointer-events-none" : ""}`}
+        initial={{ opacity: 1 }}
+        animate={{ opacity: phase === "split" ? 0 : 1 }}
+        transition={{ duration: OVERLAY_FADE, ease: "easeOut" }}
       >
-        <GoldStar className="h-full w-full" />
+        <div aria-live="polite" className="absolute inset-0 flex items-center justify-center px-6 text-center">
+          <AnimatePresence mode="wait">
+            {caption !== null && (
+              <motion.div
+                key={caption}
+                data-caption={caption}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: CAPTION_IN, ease: "easeOut" } }}
+                exit={{ opacity: 0, y: -6, transition: { duration: CAPTION_OUT, ease: "easeIn" } }}
+                className="font-serif-kr flex max-w-xl flex-col gap-2 text-base leading-relaxed text-text sm:text-xl"
+              >
+                {INTRO_CAPTIONS[caption].lines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* 큰 금빛 별 - 나타난 뒤 점점 크게 흔들리며 균열이 번진다. */}
+        {phase === "star" && (
+          <motion.div
+            data-intro-star
+            className="absolute"
+            style={{ left: box.left, top: box.top, width: size, height: size }}
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1, x: shake.xs, rotate: shake.rs }}
+            transition={{
+              opacity: { duration: STAR_APPEAR, ease: "easeOut" },
+              scale: { duration: STAR_APPEAR, ease: [0.2, 0.9, 0.3, 1.15] },
+              x: { delay: STAR_APPEAR, duration: SHAKE, ease: "linear" },
+              rotate: { delay: STAR_APPEAR, duration: SHAKE, ease: "linear" },
+            }}
+          >
+            <motion.div
+              className="h-full w-full"
+              initial={{ filter: "drop-shadow(0 0 18px rgba(255,220,140,0.45)) brightness(1)" }}
+              animate={{ filter: "drop-shadow(0 0 40px rgba(255,226,150,0.9)) brightness(1.25)" }}
+              transition={{ delay: STAR_APPEAR, duration: SHAKE, ease: "easeIn" }}
+            >
+              <GoldStar className="h-full w-full" />
+            </motion.div>
+            <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" overflow="visible" aria-hidden>
+              {STAR_CRACK_PATHS.map((d, i) => (
+                <motion.path
+                  key={i}
+                  d={d}
+                  fill="none"
+                  stroke="#fff6d2"
+                  strokeWidth={0.9}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ filter: "drop-shadow(0 0 1.5px rgba(255,214,120,1))" }}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ delay: STAR_APPEAR + 0.2 + i * 0.22, duration: 0.5, ease: "easeOut" }}
+                />
+              ))}
+            </svg>
+          </motion.div>
+        )}
+
+        {phase !== "split" && (
+          <button
+            type="button"
+            onClick={skip}
+            className="absolute bottom-6 right-5 z-10 border border-white/25 px-4 py-2 text-xs tracking-[0.2em] text-text-soft transition-colors hover:border-star hover:text-star sm:bottom-auto sm:top-6 sm:right-8"
+          >
+            건너뛰기
+          </button>
+        )}
       </motion.div>
 
-      {targets &&
-        targets.map((to, i) => {
-          // 먼저 별 둘레로 터져 나간 뒤(burst) 곡선을 그리며 목적지로 향한다.
-          const angle = (Math.PI * 2 * i) / targets.length - Math.PI / 2;
-          const burst = { x: Math.cos(angle) * size * 0.75, y: Math.sin(angle) * size * 0.75 };
-          const dx = to.x - x;
-          const dy = to.y - y;
-          const delay = i * FLY_STAGGER;
-          return (
-            <div key={i}>
-              {Array.from({ length: TRAIL_COUNT + 1 }, (_, k) => {
-                const isHead = k === 0;
-                const scale = isHead ? 1 : 1 - k * 0.17;
-                return (
-                  <motion.div
-                    key={k}
-                    className={`absolute text-star ${isHead ? "" : "blur-[1.5px]"}`}
-                    style={{ left: x - 9, top: y - 9, width: 18, height: 18 }}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
-                    animate={{
-                      x: [0, burst.x, dx],
-                      y: [0, burst.y, dy],
-                      opacity: isHead ? [0, 1, 1, 0] : [0, 0.55 - k * 0.1, 0.4 - k * 0.08, 0],
-                      scale: [0.3, scale * 1.25, scale],
-                      rotate: [0, 90, 180],
-                    }}
-                    transition={{
-                      delay: delay + k * TRAIL_LAG,
-                      duration: FLY,
-                      times: [0, 0.22, 1],
-                      ease: [[0.1, 0.8, 0.3, 1], [0.45, 0.05, 0.25, 1]],
-                      opacity: { delay: delay + k * TRAIL_LAG, duration: FLY, times: [0, 0.1, 0.92, 1] },
-                    }}
-                  >
-                    <StarShard className="h-full w-full drop-shadow-[0_0_6px_rgba(255,226,150,0.95)]" />
-                  </motion.div>
-                );
-              })}
+      {/* 7조각 - 균열을 따라 갈라져 각 목적지로 날아간다. 메뉴는 그대로 누를 수 있다. */}
+      {phase === "split" && targets && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-[61] overflow-hidden">
+          {targets.map((to, i) => {
+            const [cx, cy] = STAR_PIECE_CENTERS[i];
+            const ox = box.left + (cx / 100) * size;
+            const oy = box.top + (cy / 100) * size;
+            const dirX = cx - 50;
+            const dirY = cy - 50;
+            const len = Math.hypot(dirX, dirY) || 1;
+            const burst = size * 0.07;
+            const bx = (dirX / len) * burst;
+            const by = (dirY / len) * burst;
+            const endScale = Math.min(1, Math.max(0.05, 34 / (size * 0.3)));
+            const spin = (i % 2 === 0 ? 1 : -1) * (140 + i * 25);
+            const delay = i * FLY_STAGGER;
+            return (
+              <div key={i}>
+                <motion.div
+                  data-intro-piece={i}
+                  className="absolute"
+                  style={{
+                    left: box.left,
+                    top: box.top,
+                    width: size,
+                    height: size,
+                    transformOrigin: `${cx}% ${cy}%`,
+                    filter: "drop-shadow(0 0 14px rgba(255,226,150,0.85))",
+                  }}
+                  initial={{ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }}
+                  animate={{
+                    x: [0, bx, to.x - ox],
+                    y: [0, by, to.y - oy],
+                    scale: [1, 1, endScale],
+                    rotate: [0, spin * 0.08, spin],
+                    opacity: [1, 1, 1, 0],
+                  }}
+                  transition={{
+                    delay,
+                    duration: FLY,
+                    times: [0, 0.16, 1],
+                    ease: [[0.2, 0.8, 0.4, 1], [0.5, 0.05, 0.3, 1]],
+                    opacity: { delay, duration: FLY + 0.12, times: [0, 0.16, 0.92, 1] },
+                  }}
+                >
+                  <GoldStarPiece index={i} className="h-full w-full" />
+                </motion.div>
 
-              {/* 도착 지점의 반짝임 - 한 번만. */}
-              <motion.div
-                className="absolute flex items-center justify-center text-star"
-                style={{ left: to.x - 22, top: to.y - 22, width: 44, height: 44 }}
-                initial={{ opacity: 0, scale: 0.3 }}
-                animate={{ opacity: [0, 1, 0], scale: [0.3, 1.5, 2], rotate: [0, 45] }}
-                transition={{ delay: delay + FLY - 0.05, duration: ARRIVE_SPARK, ease: "easeOut" }}
-              >
-                <StarShard className="h-5 w-5 drop-shadow-[0_0_10px_rgba(255,230,160,1)]" />
-                <span className="absolute inset-1 rounded-full bg-[radial-gradient(circle,rgba(255,230,160,0.55),transparent_70%)]" />
-              </motion.div>
-            </div>
-          );
-        })}
-    </div>,
+                {/* 도착 지점의 반짝임 - 한 번만. */}
+                <motion.div
+                  data-intro-arrive={i}
+                  className="absolute flex items-center justify-center text-star"
+                  style={{ left: to.x - 22, top: to.y - 22, width: 44, height: 44 }}
+                  initial={{ opacity: 0, scale: 0.3 }}
+                  animate={{ opacity: [0, 1, 0], scale: [0.3, 1.6, 2.1], rotate: [0, 45] }}
+                  transition={{ delay: delay + FLY - 0.06, duration: ARRIVE_SPARK, ease: "easeOut" }}
+                >
+                  <StarShard className="h-5 w-5 drop-shadow-[0_0_10px_rgba(255,230,160,1)]" />
+                  <span className="absolute inset-1 rounded-full bg-[radial-gradient(circle,rgba(255,230,160,0.55),transparent_70%)]" />
+                </motion.div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>,
     document.body
   );
 }

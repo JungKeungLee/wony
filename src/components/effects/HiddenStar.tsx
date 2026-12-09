@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStarCollection, type StarId } from "@/context/StarCollectionContext";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { useHasMounted } from "@/lib/useHasMounted";
+import { StarPieceIcon, starPieceIndex } from "./starShapes";
 
 const DEBUG_STORAGE_KEY = "showSurpriseDebug";
 
@@ -30,8 +31,7 @@ interface HiddenStarProps {
 }
 
 /**
- * 각 페이지마다 하나씩 고정된 위치에 있는 수집용 다이아(HiddenStar는 과거 "별" 시절
- * 이름을 그대로 쓰고 있다). 배경 별들 사이에서도 유심히 보면 "저건 일반 별이 아닌
+ * 각 페이지마다 하나씩 고정된 위치에 있는 수집용 별 조각(큰 별의 7조각 중 그 페이지에 고정된 한 조각). 배경 별들 사이에서도 유심히 보면 "저건 일반 별이 아닌
  *것 같은데?" 정도는 느껴지도록 살짝 더 또렷하게 두고, 은은한 상시 glow와 아주
  * 느린 깜빡임만 준다. 실제 클릭 판정 영역은 시각적 크기보다 넉넉하게 잡아 모바일
  * 에서도 탭하기 쉽게 한다.
@@ -75,20 +75,18 @@ export default function HiddenStar({ id, className = "", sparkleDelay }: HiddenS
         collected ? "cursor-default" : "cursor-pointer"
       } ${className}`}
     >
-      <motion.svg
+      <motion.span
         aria-hidden
-        viewBox="0 0 24 24"
-        width={22}
-        height={22}
-        className={`text-star ${
-          debugEnabled ? "opacity-100" : "drop-shadow-[0_0_4px_rgba(255,230,167,0.5)]"
+        className={`block h-[26px] w-[26px] ${
+          debugEnabled ? "opacity-100" : "drop-shadow-[0_0_4px_rgba(255,230,167,0.55)]"
         } transition-transform duration-500 group-hover:scale-[1.08] group-hover:drop-shadow-[0_0_9px_rgba(255,230,167,0.85)]`}
-        animate={debugEnabled || prefersReducedMotion ? undefined : { opacity: [0.65, 0.75, 0.65] }}
+        animate={debugEnabled || prefersReducedMotion ? undefined : { opacity: [0.7, 0.82, 0.7] }}
         transition={{ opacity: { duration: 4, repeat: Infinity, ease: "easeInOut" } }}
         whileHover={{ opacity: 1, transition: { duration: 0.3, ease: "easeOut" } }}
       >
-        <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" transform="rotate(45 12 12)" />
-      </motion.svg>
+        {/* 큰 별의 실제 조각 - 수집 위치마다 고정된 한 조각. */}
+        <StarPieceIcon index={starPieceIndex(id)} className="h-full w-full" />
+      </motion.span>
 
       {showSparkle && (
         <motion.span

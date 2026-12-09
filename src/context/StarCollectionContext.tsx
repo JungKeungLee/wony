@@ -31,9 +31,12 @@ interface StarCollectionContextValue {
   isCollected: (id: StarId) => boolean;
   collectStar: (id: StarId) => void;
   isUnlocked: boolean;
-  /** 방금 첫 별을 모아서 안내 문구를 보여줘야 하는 순간. 한 번 확인시키면 계속 false로 남는다. */
-  firstStarJustFound: boolean;
-  dismissFirstStarHint: () => void;
+  /**
+   * 방금 새 조각을 주워 수집 멘트를 보여줘야 하는 순간의 누적 개수(1~6). 7번째는 완료 연출로 바로
+   * 이어지므로 null로 둔다. 저장하지 않는 값이라 새로고침하면 다시 뜨지 않는다.
+   */
+  foundNotice: number | null;
+  dismissFoundNotice: () => void;
   /** 방금 7개를 다 모아서 축하 연출을 보여줘야 하는 순간. */
   justUnlocked: boolean;
   dismissJustUnlocked: () => void;
@@ -82,7 +85,7 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
     setIsUnlocked(readSurpriseUnlocked());
   }
 
-  const [firstStarJustFound, setFirstStarJustFound] = useState(false);
+  const [foundNotice, setFoundNotice] = useState<number | null>(null);
   const [justUnlocked, setJustUnlocked] = useState(false);
 
   const isCollected = useCallback(
@@ -96,10 +99,10 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
       const next = [...prev, id];
       writeStoredStars(next);
 
-      if (prev.length === 0) {
-        setFirstStarJustFound(true);
-      }
-      if (next.length >= ALL_STAR_IDS.length) {
+      if (next.length < ALL_STAR_IDS.length) {
+        setFoundNotice(next.length);
+      } else {
+        setFoundNotice(null);
         writeSurpriseUnlocked();
         setIsUnlocked(true);
         setJustUnlocked(true);
@@ -108,7 +111,7 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const dismissFirstStarHint = useCallback(() => setFirstStarJustFound(false), []);
+  const dismissFoundNotice = useCallback(() => setFoundNotice(null), []);
   const dismissJustUnlocked = useCallback(() => setJustUnlocked(false), []);
 
   const value = useMemo(
@@ -117,8 +120,8 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
       isCollected,
       collectStar,
       isUnlocked,
-      firstStarJustFound,
-      dismissFirstStarHint,
+      foundNotice,
+      dismissFoundNotice,
       justUnlocked,
       dismissJustUnlocked,
     }),
@@ -127,8 +130,8 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
       isCollected,
       collectStar,
       isUnlocked,
-      firstStarJustFound,
-      dismissFirstStarHint,
+      foundNotice,
+      dismissFoundNotice,
       justUnlocked,
       dismissJustUnlocked,
     ]
