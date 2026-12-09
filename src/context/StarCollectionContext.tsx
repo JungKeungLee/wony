@@ -9,7 +9,14 @@ import {
   type ReactNode,
 } from "react";
 import { useHasMounted } from "@/lib/useHasMounted";
-import { readSurpriseUnlocked, writeSurpriseUnlocked } from "@/lib/surpriseAccess";
+import { useSiteMode } from "@/context/SiteModeContext";
+import {
+  applyLaunchStarReset,
+  applyPreviewTestStarReset,
+  readSurpriseUnlocked,
+  writeSurpriseUnlocked,
+  type PreviewTestResetResult,
+} from "@/lib/surpriseAccess";
 
 const STARS_STORAGE_KEY = "wony-surprise-stars";
 
@@ -40,6 +47,8 @@ interface StarCollectionContextValue {
   /** 방금 7개를 다 모아서 축하 연출을 보여줘야 하는 순간. */
   justUnlocked: boolean;
   dismissJustUnlocked: () => void;
+  /** 운영 미리보기(서버에서 검증된 권한)에서만 동작하는 "별 초기화 테스트". 그 외에는 "unavailable". */
+  runPreviewTestReset: () => PreviewTestResetResult;
 }
 
 const StarCollectionContext = createContext<StarCollectionContextValue | null>(null);
@@ -81,6 +90,8 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
 
   if (hasMounted && !hasLoadedFromStorage) {
     setHasLoadedFromStorage(true);
+    // 정식 공개 1회 초기화(켜져 있을 때만)를 저장값을 읽기 전에 먼저 적용한다.
+    applyLaunchStarReset();
     setCollectedStars(readStoredStars());
     setIsUnlocked(readSurpriseUnlocked());
   }
@@ -114,6 +125,19 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
   const dismissFoundNotice = useCallback(() => setFoundNotice(null), []);
   const dismissJustUnlocked = useCallback(() => setJustUnlocked(false), []);
 
+  const { isPreview } = useSiteMode();
+  const runPreviewTestReset = useCallback((): PreviewTestResetResult => {
+    if (!isPreview) return "unavailable";
+    const result = applyPreviewTestStarReset();
+    if (result === "reset") {
+      setCollectedStars([]);
+      setIsUnlocked(false);
+      setFoundNotice(null);
+      setJustUnlocked(false);
+    }
+    return result;
+  }, [isPreview]);
+
   const value = useMemo(
     () => ({
       collectedStars,
@@ -124,6 +148,7 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
       dismissFoundNotice,
       justUnlocked,
       dismissJustUnlocked,
+      runPreviewTestReset,
     }),
     [
       collectedStars,
@@ -134,6 +159,7 @@ export function StarCollectionProvider({ children }: { children: ReactNode }) {
       dismissFoundNotice,
       justUnlocked,
       dismissJustUnlocked,
+      runPreviewTestReset,
     ]
   );
 

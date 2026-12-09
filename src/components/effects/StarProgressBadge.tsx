@@ -43,7 +43,8 @@ export default function StarProgressBadge() {
   // contribute 모드에서는 방문자가 과거(정식 공개 전 테스트 등)에 이미 조각을
   // 모아둔 기록이 localStorage에 남아 있더라도 절대 노출하지 않는다.
   if (isContributeMode) return null;
-  if (pathname === "/surprise" || collectedStars.length === 0) return null;
+  // 수집 현황을 연 채로 0개가 된 경우(미리보기의 별 초기화 테스트)에는 창을 그대로 둔다.
+  if (pathname === "/surprise" || (collectedStars.length === 0 && !statusOpen)) return null;
 
   const total = ALL_STAR_IDS.length;
 

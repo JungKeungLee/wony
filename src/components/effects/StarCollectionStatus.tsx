@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ALL_STAR_IDS, useStarCollection } from "@/context/StarCollectionContext";
+import { useSiteMode } from "@/context/SiteModeContext";
+import type { PreviewTestResetResult } from "@/lib/surpriseAccess";
 import { useEscapeKey } from "@/lib/useModalBehavior";
 import { GoldGradient, STAR_PIECE_POINTS, starPieceIndex } from "./starShapes";
+
+/** 운영 미리보기 전용 "별 초기화 테스트" 결과 안내. */
+const PREVIEW_TEST_MESSAGES: Record<PreviewTestResetResult, string> = {
+  reset: "7/7을 초기화했어요. /surprise가 다시 잠겼습니다.",
+  kept: "7개를 모두 모은 상태가 아니라 진행도를 그대로 두었어요.",
+  already: "이 브라우저는 이미 테스트 초기화를 적용했어요. 다시 초기화하지 않습니다.",
+  unavailable: "이 브라우저에서는 테스트 초기화를 할 수 없어요.",
+};
 
 /**
  * 별 수집 현황 - 첫 방문 때 깨졌던(그리고 7조각을 모으면 완성되는) 그 큰 별 모양 위에,
@@ -12,7 +22,9 @@ import { GoldGradient, STAR_PIECE_POINTS, starPieceIndex } from "./starShapes";
  * 어디에 있는지(어느 페이지인지)는 알려주지 않는다.
  */
 export default function StarCollectionStatus({ instant, onClose }: { instant: boolean; onClose: () => void }) {
-  const { collectedStars } = useStarCollection();
+  const { collectedStars, runPreviewTestReset } = useStarCollection();
+  const { isPreview } = useSiteMode();
+  const [testResult, setTestResult] = useState<PreviewTestResetResult | null>(null);
   const gradId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const total = ALL_STAR_IDS.length;
@@ -105,6 +117,23 @@ export default function StarCollectionStatus({ instant, onClose }: { instant: bo
               : `아직 찾지 못한 조각이 ${total - count}개 남아 있어요.`}
           </p>
         </div>
+
+        {isPreview && (
+          <div data-star-reset-test className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTestResult(runPreviewTestReset())}
+              className="border border-dashed border-star/50 px-5 py-2 text-[11px] tracking-[0.15em] text-star/80 transition-colors hover:border-star hover:text-star"
+            >
+              별 초기화 테스트
+            </button>
+            {testResult && (
+              <p role="status" className="text-[11px] leading-relaxed text-text-soft">
+                {PREVIEW_TEST_MESSAGES[testResult]}
+              </p>
+            )}
+          </div>
+        )}
 
         <button
           ref={closeRef}
