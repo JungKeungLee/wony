@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useMusic } from "@/context/MusicContext";
-import { SURPRISE_ENDING_VIDEO_SRC } from "@/lib/constants";
+import {
+  SURPRISE_ENDING_VIDEO_SRC,
+  SURPRISE_ENDING_VIDEO_STREAM_SRC,
+  SURPRISE_ENDING_VIDEO_STREAM_TYPE,
+} from "@/lib/constants";
 
 /** BGM이 이 시간(ms)에 걸쳐 서서히 무음이 된 뒤 멈춘다. */
 const BGM_FADE_MS = 2000;
+const DEFAULT_ENDING_VOLUME = 0.5;
 /** 영상 종료 후 오버레이가 사라지는 fade-out 시간(초) - 검은 화면 없이 이 시간
  * 동안 서서히 투명해지면서 뒤에 있던 SURPRISE 페이지가 다시 드러난다. */
 const OVERLAY_EXIT_DURATION_S = 1.8;
@@ -17,6 +22,11 @@ const OVERLAY_EXIT_DURATION_S = 1.8;
 const CENTER_TRIGGER_TOLERANCE_RATIO = 0.125;
 /** 자동 스크롤이 멈춘 뒤, "See you in 2027 ✦" 화면만 잠깐 더 보여주는 시간(ms). */
 const HOLD_BEFORE_VIDEO_MS = 500;
+/** 재생 시점에 미리 받기가 이 시간(초) 안에 끝날 것으로 보이면, 새로 받지 않고 끝날 때까지
+ * 기다렸다가 미리 받은 영상으로 시작한다(오버레이 fade-in 1.2초 안에 시작되는 범위). */
+const PREFETCH_FINISH_WAIT_S = 1;
+/** 위 대기가 길어지면(속도가 갑자기 떨어진 경우) 이 시간 뒤에는 기다리지 않고 원래 주소로 재생한다. */
+const PREFETCH_WAIT_MAX_MS = 1500;
 
 /** idle: 아직 트리거 전(영상은 숨긴 채 미리 받는 중) · holding: 0.5초 대기 · playing: 오버레이
  * 표시+재생 · finished: 재생이 끝나 오버레이가 fade-out되는 중/끝난 상태(다시 트리거되지 않음). */
@@ -87,6 +97,9 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   /** 재생이 끝난 뒤 fade-out 애니메이션까지 마치면 true - 오버레이를 다시 완전히 숨긴다. */
   const [exitDone, setExitDone] = useState(false);
   const [needsManualStart, setNeedsManualStart] = useState(false);
+  const [volume, setVolume] = useState(DEFAULT_ENDING_VOLUME);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const volumeButtonRef = useRef<HTMLButtonElement>(null);
   const hasTriggeredRef = useRef(false);
   /** canplay 등 이벤트 핸들러에서 "지금 재생해도 되는 단계인지"를 확인하기 위한 ref -
    * 미리 받는 동안(idle/holding) canplay가 와도 절대 재생하지 않는다. */
@@ -99,34 +112,118 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   /** 미리 받은 영상 전체(Blob)의 object URL. 재생 시점에 준비돼 있으면 네트워크 없이 재생한다. */
   const blobUrlRef = useRef<string | null>(null);
   const preloadAbortRef = useRef<AbortController | null>(null);
+  /** 미리 받기 진행 상황 - 재생 시점에 "곧 끝나는지"를 판단하는 데 쓴다. */
+  const prefetchRef = useRef({ received: 0, total: 0, startedAt: 0, done: false });
+  /** 재생 단계에서 곧 끝날 미리 받기를 기다리는 중이면, 끝나는 순간 부를 함수. */
+  const onPrefetchDoneRef = useRef<(() => void) | null>(null);
+  /** MediaSource로 받는 중(또는 다 받음)이면 true - video가 이미 받는 만큼 영상을 갖고 있으므로,
+   * 재생 시점에 다 못 받았어도 새로 요청하지 않고 그대로 재생한다. */
+  const streamingRef = useRef(false);
 
   // /surprise 진입(= 이 컴포넌트 마운트, 별 7개를 모은 사람만 도달) 순간부터 영상 전체를
-  // 한 번 내려받아 메모리에 둔다. Chrome은 재생 전인 video의 preload를 약 3MB(2~3초 분량)에서
-  // 멈추기 때문에, video 요소 대신 fetch로 끝까지 받는다. 다 받으면 video에 연결만 해두고
-  // 재생은 하지 않는다(재생은 오버레이가 나타나는 playing 단계에서만).
+  // 한 번 내려받는다. Chrome은 재생 전인 video의 preload를 약 3MB(2~3초 분량)에서 멈추고, 운영 정적
+  // 파일 서버는 Range 요청을 받지 않아(항상 처음부터 전체를 보낸다) video가 나중에 이어 받으면 앞부분을
+  // 다시 받게 된다 - 그래서 fetch 한 번으로 끝까지 받는다. 재생은 오버레이가 나타나는 playing 단계에서만.
+  //  - MediaSource 지원 브라우저: 조각 MP4(v4)를 받는 즉시 video에 넣는다. 재생 시점에 다 못 받았어도
+  //    받은 데까지 바로 재생하고 나머지는 같은 요청으로 계속 이어 받는다(다시 받는 일이 없다).
+  //  - 그 외(iPhone Safari 등): v3 전체를 받아 Blob으로 연결한다(아래 prefetch).
   useEffect(() => {
     const controller = new AbortController();
     preloadAbortRef.current = controller;
-    fetch(SURPRISE_ENDING_VIDEO_SRC, { signal: controller.signal, priority: "low" })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.blob();
-      })
-      .then((blob) => {
-        // 재생 단계에 이미 들어가 네트워크 주소로 재생을 시작했다면 연결하지 않는다.
-        if (stageRef.current === "playing" || stageRef.current === "finished") return;
-        const url = URL.createObjectURL(blob);
-        blobUrlRef.current = url;
-        const video = videoRef.current;
-        if (video && !video.src) {
-          video.src = url;
-          video.load();
-        }
-      })
+    const progress = prefetchRef.current;
+    progress.startedAt = performance.now();
+
+    async function stream(video: HTMLVideoElement) {
+      const mediaSource = new MediaSource();
+      const objectUrl = URL.createObjectURL(mediaSource);
+      streamingRef.current = true;
+      video.dataset.prefetch = "stream:0";
+      video.src = objectUrl;
+      await new Promise<void>((resolve) => mediaSource.addEventListener("sourceopen", () => resolve(), { once: true }));
+      URL.revokeObjectURL(objectUrl);
+      if (controller.signal.aborted) return;
+      const buffer = mediaSource.addSourceBuffer(SURPRISE_ENDING_VIDEO_STREAM_TYPE);
+      const append = (chunk: Uint8Array<ArrayBuffer>) =>
+        new Promise<void>((resolve, reject) => {
+          buffer.addEventListener("updateend", () => resolve(), { once: true });
+          buffer.addEventListener("error", () => reject(new Error("SourceBuffer append 실패")), { once: true });
+          buffer.appendBuffer(chunk);
+        });
+
+      const response = await fetch(SURPRISE_ENDING_VIDEO_STREAM_SRC, { signal: controller.signal, priority: "low" });
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+      progress.total = Number(response.headers.get("content-length")) || 0;
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        await append(value);
+        progress.received += value.byteLength;
+        video.dataset.prefetch = `stream:${progress.received}`;
+        // 영상 트랙이 오디오보다 0.07초 늦게 시작한다(B프레임) - 시작 위치가 그 빈틈에 걸려 멈춰 있지 않게
+        // 처음 받은 구간의 시작으로 옮긴다(재생 전, 화면에 보이지 않을 때만).
+        const start = video.buffered.length ? video.buffered.start(0) : 0;
+        if (!hasStartedPlaybackRef.current && start > video.currentTime && start < 1) video.currentTime = start;
+      }
+      if (mediaSource.readyState === "open") mediaSource.endOfStream();
+      progress.done = true;
+      video.dataset.prefetch = `done:${progress.received}`;
+    }
+
+    async function prefetch() {
+      const response = await fetch(SURPRISE_ENDING_VIDEO_SRC, { signal: controller.signal, priority: "low" });
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+      progress.total = Number(response.headers.get("content-length")) || 0;
+      // 받은 양을 세면서 읽는다(재생 시점에 "곧 끝나는지" 판단용). 받은 조각은 그대로 하나의 Blob이 된다.
+      const reader = response.body.getReader();
+      const chunks: Uint8Array<ArrayBuffer>[] = [];
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        progress.received += value.byteLength;
+      }
+      progress.done = true;
+      const videoEl = videoRef.current;
+      if (videoEl) videoEl.dataset.prefetch = `done:${progress.received}`;
+      const waiting = onPrefetchDoneRef.current;
+      // 재생 단계에 이미 들어가 원래 주소로 재생을 시작했다면 연결하지 않는다(기다리는 중이면 연결한다).
+      if (!waiting && (stageRef.current === "playing" || stageRef.current === "finished")) return;
+      const url = URL.createObjectURL(new Blob(chunks, { type: response.headers.get("content-type") || "video/mp4" }));
+      blobUrlRef.current = url;
+      const video = videoRef.current;
+      if (video && (!video.getAttribute("src") || waiting)) {
+        video.src = url;
+        video.load();
+      }
+      waiting?.();
+    }
+
+    const videoForStream = videoRef.current;
+    const canStream =
+      typeof window !== "undefined" &&
+      typeof window.MediaSource !== "undefined" &&
+      window.MediaSource.isTypeSupported(SURPRISE_ENDING_VIDEO_STREAM_TYPE);
+
+    (canStream && videoForStream ? stream(videoForStream) : prefetch())
       .catch((error) => {
         // 중단(재생 시점에 아직 다 못 받음)이나 네트워크 오류여도 엔딩은 멈추지 않는다 -
         // 재생 단계에서 원래 주소로 불러온다.
-        if (error?.name !== "AbortError") console.error("[SurpriseEndingVideo] 영상 미리 받기 실패:", error);
+        if (error?.name === "AbortError" || controller.signal.aborted) return;
+        console.error("[SurpriseEndingVideo] 영상 미리 받기 실패:", error);
+        const videoEl = videoRef.current;
+        if (videoEl && !progress.done) videoEl.dataset.prefetch = `stopped:${progress.received}`;
+        if (!streamingRef.current) return;
+        streamingRef.current = false;
+        preloadFailedRef.current = true;
+        // 이미 재생 중에 받기가 끊겼다면 원래 주소(v3)로 바꿔 같은 위치부터 이어서 재생한다.
+        if (videoEl && stageRef.current === "playing") {
+          const resumeAt = videoEl.currentTime;
+          videoEl.src = SURPRISE_ENDING_VIDEO_SRC;
+          videoEl.addEventListener("loadedmetadata", () => (videoEl.currentTime = resumeAt), { once: true });
+          videoEl.load();
+          void videoEl.play().catch(() => setNeedsManualStart(true));
+        }
       });
 
     return () => {
@@ -232,19 +329,50 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
 
     const video = videoRef.current;
     if (!video) return;
-    // 미리 받기가 끝나 Blob이 연결돼 있으면 그대로 재생한다. 아직 다 못 받았거나(진행 중인
-    // 미리 받기는 중단해 중복 다운로드를 막는다) 미리 받은 영상에 오류가 났다면, 원래 주소로
-    // 불러와 재생한다 - faststart라 앞부분만 받으면 바로 시작된다. 그래도 안 되면 기존처럼
-    // [마지막 영상 보기] 버튼이 뜬다.
+    video.volume = DEFAULT_ENDING_VOLUME;
+
+    // 1) MediaSource로 받고 있으면(다 받았든 아직 받는 중이든) 받은 데까지 바로 재생한다. 미리 받기가
+    //    끝나 Blob이 연결돼 있어도 그대로 재생한다. 둘 다 새 요청이 없다.
     const hasBlob = Boolean(blobUrlRef.current) && video.src === blobUrlRef.current;
-    if (!hasBlob || preloadFailedRef.current) {
+    if ((streamingRef.current || hasBlob) && !preloadFailedRef.current) {
+      void attemptAutoplay(video);
+      return;
+    }
+
+    /** 원래 주소로 불러와 재생한다. 진행 중인 미리 받기는 중단한다 - 두 요청이 같은 영상을 동시에
+     * 받지 않게 한다. 영상은 오래 캐시되는 파일이라(public/_headers) 미리 받은 앞부분은 브라우저가
+     * 캐시에서 이어 쓰고 나머지만 받는다. faststart라 앞부분만 있으면 바로 시작된다. */
+    function playFromNetwork(v: HTMLVideoElement) {
+      onPrefetchDoneRef.current = null;
+      streamingRef.current = false;
       preloadAbortRef.current?.abort();
       preloadFailedRef.current = false;
       setNeedsManualStart(false);
-      video.src = SURPRISE_ENDING_VIDEO_SRC;
-      video.load();
+      v.src = SURPRISE_ENDING_VIDEO_SRC;
+      v.load();
+      void attemptAutoplay(v);
     }
-    void attemptAutoplay(video);
+
+    // 2) 미리 받기가 곧 끝나면(오버레이가 나타나는 1초 안) 새로 받지 않고 기다렸다가 그 영상으로 시작한다.
+    const progress = prefetchRef.current;
+    const elapsed = (performance.now() - progress.startedAt) / 1000;
+    const rate = elapsed > 0 ? progress.received / elapsed : 0;
+    const remaining = progress.total - progress.received;
+    const finishesSoon =
+      !preloadFailedRef.current && !progress.done && progress.total > 0 && rate > 0 && remaining / rate <= PREFETCH_FINISH_WAIT_S;
+    if (finishesSoon) {
+      const fallback = window.setTimeout(() => playFromNetwork(video), PREFETCH_WAIT_MAX_MS);
+      onPrefetchDoneRef.current = () => {
+        window.clearTimeout(fallback);
+        onPrefetchDoneRef.current = null;
+        void attemptAutoplay(video);
+      };
+      return () => window.clearTimeout(fallback);
+    }
+
+    // 3) 아직 많이 남았거나 미리 받기에 오류가 났다면 원래 주소로 재생한다. 그래도 안 되면 기존처럼
+    // [마지막 영상 보기] 버튼이 뜬다.
+    playFromNetwork(video);
   }, [stage, fadeOutAndStop]);
 
   /** overlay가 나타난 시점엔 아직 영상이 충분히 로드되지 않아 play()가 조용히
@@ -272,6 +400,8 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
     // 미리 받는 중의 오류는 엔딩 연출을 멈추지 않는다 - 기억해뒀다가 재생 단계에서 다시 불러온다.
     if (stageRef.current !== "playing") {
       preloadFailedRef.current = true;
+      streamingRef.current = false;
+      preloadAbortRef.current?.abort();
       return;
     }
     if (!hasStartedPlaybackRef.current) setNeedsManualStart(true);
@@ -326,12 +456,69 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
         ref={videoRef}
         playsInline
         preload="auto"
+        onVolumeChange={(event) => {
+          const video = event.currentTarget;
+          setVolume(video.muted ? 0 : video.volume);
+        }}
         onCanPlay={handleCanPlay}
         onPlaying={handlePlaying}
         onEnded={handleEnded}
         onError={handleVideoError}
         className="max-h-[100vh] max-w-full object-contain"
       />
+      {stage === "playing" && !needsManualStart && (
+        <div className="absolute bottom-6 right-5 rounded-full bg-black/75 px-3 text-white">
+          <button
+            ref={volumeButtonRef}
+            type="button"
+            aria-expanded={volumeOpen}
+            onClick={() => setVolumeOpen((open) => !open)}
+            className="min-h-11 px-2 text-sm"
+          >
+            볼륨 {Math.round(volume * 100)}%
+          </button>
+          <AnimatePresence initial={false}>
+            {volumeOpen && (
+              <motion.div
+                key="volume-slider"
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: "auto", opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.22 }}
+                className="inline-flex overflow-hidden align-middle"
+              >
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(volume * 100)}
+                  aria-label="엔딩 영상 볼륨"
+                  className="h-11 w-28 cursor-pointer accent-star"
+                  onChange={(event) => {
+                    const video = videoRef.current;
+                    if (!video) return;
+                    const nextVolume = event.currentTarget.valueAsNumber / 100;
+                    video.volume = nextVolume;
+                    video.muted = nextVolume === 0;
+                    setVolume(nextVolume);
+                  }}
+                  onPointerUp={() => {
+                    setVolumeOpen(false);
+                    volumeButtonRef.current?.focus();
+                  }}
+                  onPointerCancel={() => setVolumeOpen(false)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape" && event.key !== "Enter") return;
+                    event.preventDefault();
+                    setVolumeOpen(false);
+                    volumeButtonRef.current?.focus();
+                  }}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
       {needsManualStart && stage === "playing" && (
         <button
           type="button"

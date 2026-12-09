@@ -10,17 +10,19 @@ interface FanArtCardProps {
   delay?: number;
   /** eager: 즉시+높은 우선순위, high: lazy 유지+높은 우선순위, lazy: 기존 그대로 (FanArtGallery 참고) */
   loadPriority?: "eager" | "high" | "lazy";
-  onOpen: () => void;
+  /** 누른 카드의 화면 위치를 넘긴다 - 확대 보기가 이 자리에서부터 커진다. */
+  onOpen: (origin: DOMRect) => void;
 }
 
-/** 팬아트는 오직 이미지만 보여준다 - 작성자/제목/메시지는 표시하지 않는다. */
+/** 목록의 팬아트 카드는 이미지만 보여준다(작가명·작품명은 확대 보기에서 그림 아래에 보여준다). */
 export default function FanArtCard({ art, delay = 0, loadPriority = "lazy", onOpen }: FanArtCardProps) {
   const [hasError, setHasError] = useState(false);
 
   return (
     <motion.button
       type="button"
-      onClick={onOpen}
+      data-fanart-card
+      onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect())}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}

@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { motion } from "framer-motion";
+import { countUpText, useCountUpOnView } from "@/lib/useCountUpOnView";
 import type { RecordStat } from "@/lib/types";
 
 /**
@@ -20,8 +22,12 @@ export default function RecordCard({
   description,
   delay = 0,
 }: RecordStat & { delay?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // 카드가 화면에 처음 들어올 때 핵심 숫자를 카운트업한다(한 번만).
+  const { progress } = useCountUpOnView(ref, { delay });
   return (
     <motion.div
+      ref={ref}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
@@ -37,7 +43,7 @@ export default function RecordCard({
       {/* "37시간 41분 49초"처럼 긴 값도 카드 폭 안에 들어오도록 폭에 따라 글자 크기를 줄이고,
           그래도 좁으면 어절 단위로 줄바꿈한다(잘리지 않게). */}
       <p className="font-display break-keep text-[clamp(1.4rem,6.5vw,1.875rem)] text-text sm:text-[clamp(1.4rem,3.4vw,2.25rem)]">
-        {value}
+        {countUpText(value, progress)}
       </p>
 
       {detail && (

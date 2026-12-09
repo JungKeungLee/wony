@@ -86,7 +86,7 @@ export default function BestClipsSection({
         <button
           type="button"
           onClick={() => setIsAwardOpen(true)}
-          className="mt-1 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+          className="mt-1 break-keep border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
         >
           {awardCompleted ? "[ 시상식 다시 보기 ✦ ]" : "[ BEST VIDEO 발표 보기 ✦ ]"}
         </button>
@@ -105,6 +105,7 @@ export default function BestClipsSection({
               rank={firstEntry.rank}
               onOpen={() => onOpen(firstEntry.video)}
               showVoteButton={false}
+              inlinePlay
             />
           )}
           {rest.length > 0 && (

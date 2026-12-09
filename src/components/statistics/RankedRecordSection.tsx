@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { motion } from "framer-motion";
+import { countUpText, useCountUpOnView } from "@/lib/useCountUpOnView";
 import type { BroadcastRankedRecord } from "@/lib/types";
 
 interface RankedRecordSectionProps {
@@ -40,21 +42,30 @@ export default function RankedRecordSection({
         className="grid grid-cols-1 gap-4 sm:grid-cols-3"
       >
         {items.map((item) => (
-          <div
-            key={item.rank}
-            className="flex flex-col items-center gap-2 border border-white/10 bg-bg-soft/50 px-5 py-8 text-center"
-          >
-            <span className="font-display text-3xl text-pink/70 sm:text-4xl">
-              {String(item.rank).padStart(2, "0")}
-            </span>
-            <p className="font-serif-kr break-keep text-lg text-text sm:text-xl">{item.name}</p>
-            <p className="font-display break-keep text-xl text-star sm:text-2xl">{item.value}</p>
-            {item.detail && <p className="text-xs text-text-soft">{item.detail}</p>}
-          </div>
+          <RankedCard key={item.rank} item={item} />
         ))}
       </motion.div>
 
       <p className="mt-6 break-keep text-center text-[11px] text-text-soft/50">{footnote}</p>
     </section>
+  );
+}
+
+/** 순위 카드 하나 - 이 카드의 숫자 줄이 화면에 처음 들어올 때 카운트업한다(한 번만). 카드가 세로로
+ * 길어(모바일) 카드 기준으로 잡으면 숫자가 아직 화면 아래에 있는 채로 시작되기 때문이다. */
+function RankedCard({ item }: { item: BroadcastRankedRecord }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { progress } = useCountUpOnView(ref);
+  return (
+    <div
+      className="flex flex-col items-center gap-2 border border-white/10 bg-bg-soft/50 px-5 py-8 text-center"
+    >
+      <span className="font-display text-3xl text-pink/70 sm:text-4xl">{String(item.rank).padStart(2, "0")}</span>
+      <p className="font-serif-kr break-keep text-lg text-text sm:text-xl">{item.name}</p>
+      <div ref={ref} className="flex flex-col items-center gap-2">
+        <p className="font-display break-keep text-xl text-star sm:text-2xl">{countUpText(item.value, progress)}</p>
+        {item.detail && <p className="text-xs text-text-soft">{countUpText(item.detail, progress)}</p>}
+      </div>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import type { ArchiveMonth } from "@/data/archive";
 import type { ArchiveComment, ArchiveImage } from "@/lib/types";
 import ArchiveCard from "./ArchiveCard";
+import ArchiveMonthAlbum from "./ArchiveMonthAlbum";
 import HiddenStar from "@/components/effects/HiddenStar";
 
 interface ArchiveMonthSectionProps extends ArchiveMonth {
@@ -43,7 +44,7 @@ export default function ArchiveMonthSection({
     >
       <div className="relative mb-6 flex items-baseline gap-3">
         {isFirst && (
-          <HiddenStar id="archive" className="absolute -right-7 -top-2 sm:-right-9" />
+          <HiddenStar id="archive" className="absolute -right-6 -top-2" />
         )}
         <span className="font-display text-3xl text-text-soft/30 sm:text-4xl">
           {String(month).padStart(2, "0")}
@@ -52,6 +53,10 @@ export default function ArchiveMonthSection({
           {monthLabel}
         </span>
       </div>
+
+      {items.length > 0 && (
+        <ArchiveMonthAlbum monthLabel={monthLabel} items={items} images={images} onOpenPhoto={onOpenPhoto} />
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: 16 }}

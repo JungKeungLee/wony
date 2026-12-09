@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStarCollection } from "@/context/StarCollectionContext";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { useEscapeKey } from "@/lib/useModalBehavior";
 import { GoldStar, GoldStarPiece, STAR_PIECE_CENTERS } from "./starShapes";
 
 /**
@@ -84,13 +85,7 @@ function Completion({ onClose }: { onClose: () => void }) {
   const [l] = useState(measure);
   const [assembled, setAssembled] = useState(reduced);
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscapeKey(true, onClose);
 
   useEffect(() => {
     if (reduced) return;
@@ -201,7 +196,7 @@ function Completion({ onClose }: { onClose: () => void }) {
 
         {/* 문구 - 세 줄의 자리를 미리 잡아 두어 하나씩 나타나도 위치가 흔들리지 않는다. */}
         <div
-          className="absolute inset-x-0 flex flex-col items-center gap-3 px-6 text-center"
+          className="absolute inset-x-0 flex break-keep flex-col items-center gap-3 px-6 text-center"
           style={{ top: l.cy + l.size / 2 + Math.max(24, l.vh * 0.04) }}
         >
           {LINES.map((line, i) => (

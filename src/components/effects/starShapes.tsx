@@ -158,3 +158,9 @@ export function StarShard({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+
+/** 조각 i의 polygon points 문자열(viewBox 0~100) - 조각을 한 SVG 안에 직접 그릴 때 쓴다. */
+export const STAR_PIECE_POINTS = STAR_PIECES.map(toPoints);
+
+/** 금빛 그라데이션 정의 - 직접 그리는 조각에 같은 빛깔을 입힐 때 쓴다. */
+export { GoldGradient };

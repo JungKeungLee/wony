@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useReducedMotion } from "framer-motion";
+import { useRef } from "react";
+import { motion, useInView } from "framer-motion";
+import { countUpText, useCountUpOnView } from "@/lib/useCountUpOnView";
 import RankedRecordSection from "./RankedRecordSection";
 import { BROADCAST_STATS_2026, formatHms, formatSeconds } from "@/data/broadcastStats";
 import type { BroadcastRankedRecord } from "@/lib/types";
@@ -28,31 +29,13 @@ const GAME_ITEMS: BroadcastRankedRecord[] = stats.games.map((g) => ({
   value: `${g.vods}편`,
 }));
 
-/** 카드 UI 없이 숫자만 크게 보여주는 간단한 count-up (MOST ACTIVE MONTH의
- * 351, MARATHON STREAMS의 5). StatCard처럼 once-only + prefers-reduced-motion
- * 안전 처리를 그대로 따르되, 바로 사용하기엔 StatCard의 카드 테두리 디자인이
- * 이 두 섹션의 "스포트라이트" 느낌과 맞지 않아 가볍게 따로 뒀다. */
-function useBareCountUp(target: number, isInView: boolean) {
-  const prefersReducedMotion = useReducedMotion();
-  const [display, setDisplay] = useState(0);
-
-  useEffect(() => {
-    if (!isInView || prefersReducedMotion) return;
-    const controls = animate(0, target, {
-      duration: 1.6,
-      ease: "easeOut",
-      onUpdate: setDisplay,
-    });
-    return () => controls.stop();
-  }, [isInView, target, prefersReducedMotion]);
-
-  return prefersReducedMotion ? (isInView ? target : 0) : display;
-}
-
 function MostActiveMonthSection() {
   const ref = useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
-  const hours = useBareCountUp(Math.floor(stats.mostActiveMonth.durationSeconds / 3600), isInView);
+  // 숫자는 다른 카드·차트와 같은 기준(숫자 줄이 절반 이상 보일 때 한 번)으로 카운트업한다.
+  const numberRef = useRef<HTMLParagraphElement>(null);
+  const { progress } = useCountUpOnView(numberRef);
+  const hours = Math.floor(stats.mostActiveMonth.durationSeconds / 3600);
 
   return (
     <motion.section
@@ -66,7 +49,9 @@ function MostActiveMonthSection() {
       <p className="font-display text-5xl tracking-wide text-text sm:text-7xl">
         {MONTH_NAMES_EN[stats.mostActiveMonth.month - 1]}
       </p>
-      <p className="font-display text-xl text-star sm:text-2xl">{Math.round(hours)} HOURS</p>
+      <p ref={numberRef} className="font-display text-xl text-star sm:text-2xl">
+        {countUpText(String(hours), progress)} HOURS
+      </p>
       <p className="font-serif-kr break-keep text-text-soft">가장 오래 함께했던 달</p>
     </motion.section>
   );
@@ -75,7 +60,10 @@ function MostActiveMonthSection() {
 function MarathonStreamsSection() {
   const ref = useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
-  const count = useBareCountUp(stats.marathonStreams.length, isInView);
+  const numberRef = useRef<HTMLParagraphElement>(null);
+  const { progress } = useCountUpOnView(numberRef);
+  const listRef = useRef<HTMLDivElement>(null);
+  const { progress: listProgress } = useCountUpOnView(listRef);
 
   return (
     <section ref={ref} className="mx-auto max-w-2xl px-6 py-16 text-center sm:py-20">
@@ -86,11 +74,14 @@ function MarathonStreamsSection() {
         className="flex flex-col items-center gap-2 pb-10"
       >
         <span className="font-display text-xs tracking-[0.4em] text-star">MARATHON STREAMS</span>
-        <p className="font-display text-6xl text-text sm:text-8xl">{Math.round(count)}</p>
+        <p ref={numberRef} className="font-display text-6xl text-text sm:text-8xl">
+          {countUpText(String(stats.marathonStreams.length), progress)}
+        </p>
         <p className="text-sm tracking-[0.2em] text-star">24H+ STREAMS</p>
       </motion.div>
 
       <motion.div
+        ref={listRef}
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-40px" }}
@@ -104,7 +95,7 @@ function MarathonStreamsSection() {
           >
             <span className="text-xs tracking-[0.1em] text-text-soft">{s.date}</span>
             <span className="font-serif-kr break-keep text-sm text-text sm:text-base">{s.title}</span>
-            <span className="font-display text-sm text-star sm:text-base">{s.duration}</span>
+            <span className="font-display text-sm text-star sm:text-base">{countUpText(s.duration, listProgress)}</span>
           </div>
         ))}
       </motion.div>
@@ -113,6 +104,8 @@ function MarathonStreamsSection() {
 }
 
 function LongestStreamHighlight() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { progress } = useCountUpOnView(ref);
   return (
     <motion.section
       initial={{ opacity: 0, scale: 0.97 }}
@@ -123,7 +116,7 @@ function LongestStreamHighlight() {
     >
       <span className="font-display text-xs tracking-[0.4em] text-star">LONGEST STREAM</span>
       <p className="font-display text-6xl tracking-wide text-text drop-shadow-[0_0_18px_rgba(255,230,167,0.2)] sm:text-8xl">
-        {formatHms(stats.longestStream.durationSeconds)}
+        <span ref={ref}>{countUpText(formatHms(stats.longestStream.durationSeconds), progress)}</span>
       </p>
       <p className="text-xs tracking-[0.15em] text-text-soft">{stats.longestStream.dateLabel}</p>
       <p className="font-serif-kr whitespace-pre-line break-keep text-base italic leading-relaxed text-text sm:text-lg">
@@ -133,10 +126,10 @@ function LongestStreamHighlight() {
   );
 }
 
-function MiniRecord({ value, label }: { value: string; label: string }) {
+function MiniRecord({ value, label, progress }: { value: string; label: string; progress: number }) {
   return (
     <div className="flex flex-col items-center gap-1 border border-white/10 bg-bg-soft/30 px-4 py-5 text-center">
-      <p className="font-display text-xl text-text sm:text-2xl">{value}</p>
+      <p className="font-display text-xl text-text sm:text-2xl">{countUpText(value, progress)}</p>
       <p className="break-keep text-[11px] tracking-[0.1em] text-text-soft sm:text-xs">{label}</p>
     </div>
   );
@@ -147,6 +140,8 @@ function MiniRecord({ value, label }: { value: string; label: string }) {
  * 마라톤 -> 최장 방송)을 방해하지 않도록 맨 마지막, 작게 배치했다. */
 function MoreRecordsEpilogue() {
   const more = stats.moreRecords;
+  const gridRef = useRef<HTMLDivElement>(null);
+  const { progress } = useCountUpOnView(gridRef);
   if (!more) return null;
   return (
     <motion.div
@@ -160,13 +155,14 @@ function MoreRecordsEpilogue() {
         <span className="font-display text-xs tracking-[0.3em] text-star">MORE RECORDS</span>
         <p className="font-serif-kr break-keep text-sm text-text-soft">조금 더 자세히 보면</p>
       </div>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <MiniRecord value={`${more.over10HoursCount}회`} label="10시간 이상 방송" />
-        <MiniRecord value={`${more.over12HoursCount}회`} label="12시간 이상 방송" />
-        <MiniRecord value={`${more.under3HoursCount}회`} label="3시간 미만 방송" />
+      <div ref={gridRef} className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <MiniRecord value={`${more.over10HoursCount}회`} label="10시간 이상 방송" progress={progress} />
+        <MiniRecord value={`${more.over12HoursCount}회`} label="12시간 이상 방송" progress={progress} />
+        <MiniRecord value={`${more.under3HoursCount}회`} label="3시간 미만 방송" progress={progress} />
         <MiniRecord
           value={formatSeconds(stats.shortestStream.durationSeconds)}
           label="가장 짧은 방송"
+          progress={progress}
         />
       </div>
     </motion.div>

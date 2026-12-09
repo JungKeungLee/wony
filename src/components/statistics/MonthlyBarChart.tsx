@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { MonthlyStat } from "@/lib/types";
 import { formatHms } from "@/data/broadcastStats";
+import { countUpText, useCountUpOnView } from "@/lib/useCountUpOnView";
 
 const MONTH_LABELS = [
   "JAN",
@@ -28,6 +29,10 @@ const valueOf = (d: MonthlyStat, mode: Mode) => (mode === "hours" ? d.durationSe
 export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
   const [mode, setMode] = useState<Mode>("broadcasts");
   const max = Math.max(...data.map((d) => valueOf(d, mode)), 1);
+  // 차트가 화면에 처음 들어올 때 막대와 숫자를 함께 시작한다(한 번만). 이후 방송 횟수/시간을
+  // 바꾸면 숫자는 바로 최종값으로 바뀐다.
+  const chartRef = useRef<HTMLDivElement>(null);
+  const { inView, progress } = useCountUpOnView(chartRef);
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,7 +60,7 @@ export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
         </button>
       </div>
 
-      <div className="flex items-end justify-between gap-1.5 sm:gap-3">
+      <div ref={chartRef} className="flex items-end justify-between gap-1.5 sm:gap-3">
         {data.map((d, i) => {
           const value = valueOf(d, mode);
           const heightPct = Math.max((value / max) * 100, 4);
@@ -68,13 +73,12 @@ export default function MonthlyBarChart({ data }: { data: MonthlyStat[] }) {
                   mode === "hours" ? "[writing-mode:vertical-rl] sm:[writing-mode:horizontal-tb]" : ""
                 }`}
               >
-                {mode === "hours" ? formatHms(value) : value}
+                {countUpText(mode === "hours" ? formatHms(value) : String(value), progress)}
               </span>
               <div className="flex h-28 w-full items-end sm:h-40">
                 <motion.div
                   initial={{ height: 0 }}
-                  whileInView={{ height: `${heightPct}%` }}
-                  viewport={{ once: true, margin: "-40px" }}
+                  animate={inView ? { height: `${heightPct}%` } : undefined}
                   transition={{ duration: 0.8, ease: "easeOut", delay: i * 0.04 }}
                   className="w-full bg-gradient-to-t from-star/40 to-pink/70"
                 />

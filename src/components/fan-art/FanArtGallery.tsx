@@ -26,6 +26,7 @@ export default function FanArtGallery() {
   const [arts, setArts] = useState<FanArt[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [openOrigin, setOpenOrigin] = useState<DOMRect | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   function handleFanArtDeleted(id: string) {
@@ -101,7 +102,10 @@ export default function FanArtGallery() {
             art={art}
             delay={(i % 6) * 0.06}
             loadPriority={i < EAGER_FAN_ART_COUNT ? "eager" : i < HIGH_PRIORITY_FAN_ART_COUNT ? "high" : "lazy"}
-            onOpen={() => setActiveIndex(i)}
+            onOpen={(origin) => {
+              setOpenOrigin(origin);
+              setActiveIndex(i);
+            }}
           />
         ))}
       </div>
@@ -109,8 +113,13 @@ export default function FanArtGallery() {
       <FanArtModal
         arts={arts}
         index={activeIndex}
+        origin={openOrigin}
         onClose={() => setActiveIndex(null)}
-        onNavigate={setActiveIndex}
+        onNavigate={(i) => {
+          // 이전/다음 작품은 카드에서 커지는 연출 없이 바로 바꾼다.
+          setOpenOrigin(null);
+          setActiveIndex(i);
+        }}
         onDeleted={handleFanArtDeleted}
       />
       <StatusToast message={statusMessage} onDismiss={() => setStatusMessage(null)} />

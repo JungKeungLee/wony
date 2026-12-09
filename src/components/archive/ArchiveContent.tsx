@@ -93,6 +93,8 @@ export default function ArchiveContent() {
       return { month, monthLabel, items: grouped.get(month) ?? [] };
     });
   }, [entries]);
+  // "오늘의 추억 열기"가 같은 기록 목록을 다시 조회하지 않도록 이 화면의 목록을 그대로 넘긴다.
+  const allItems = useMemo(() => months.flatMap((m) => m.items), [months]);
 
   const archiveIdToMonth = useMemo(() => {
     const map = new Map<string, number>();
@@ -415,7 +417,9 @@ export default function ArchiveContent() {
           </Fragment>
         ))}
 
-      {entriesStatus === "success" && <RandomMemoryTeaser />}
+      {entriesStatus === "success" && (
+        <RandomMemoryTeaser memories={allItems} images={images} comments={comments} />
+      )}
 
       <ArchiveImageModal
         archiveId={viewingArchiveId}

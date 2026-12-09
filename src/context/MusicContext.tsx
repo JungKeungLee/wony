@@ -510,3 +510,16 @@ export function useMusic() {
   }
   return ctx;
 }
+
+/**
+ * active인 동안(영상 모달이 열려 있거나 영상을 재생하는 동안) BGM을 잠시 멈추고, 끝나면 되돌린다
+ * (그 사이 사용자가 직접 MUSIC OFF를 눌렀다면 켜지 않는다 - resumeForOverlay 참고).
+ */
+export function usePauseMusicWhile(active: boolean) {
+  const { pauseForOverlay, resumeForOverlay } = useMusic();
+  useEffect(() => {
+    if (!active) return;
+    pauseForOverlay();
+    return () => resumeForOverlay();
+  }, [active, pauseForOverlay, resumeForOverlay]);
+}

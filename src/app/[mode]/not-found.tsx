@@ -31,7 +31,7 @@ export default function NotFound() {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={t(0.15)}
-          className="font-display text-3xl leading-snug tracking-wide text-text sm:text-5xl md:text-6xl"
+          className="font-display break-keep text-3xl leading-snug tracking-wide text-text sm:text-5xl md:text-6xl"
         >
           별빛 사이에서
           <br />

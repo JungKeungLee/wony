@@ -43,7 +43,7 @@ export default function Navigation({ revealDelay = 0 }: NavigationProps) {
           WONY
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className={`hidden items-center gap-8 ${isContributeMode ? "md:flex" : "lg:flex"}`}>
           {navItems.map((item) => {
             const active = pathname === item.href;
             return (
@@ -66,7 +66,7 @@ export default function Navigation({ revealDelay = 0 }: NavigationProps) {
           aria-label={isOpen ? "메뉴 닫기" : "메뉴 열기"}
           aria-expanded={isOpen}
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex h-9 w-9 flex-col items-center justify-center gap-1.5 md:hidden"
+          className={`flex h-9 w-9 flex-col items-center justify-center gap-1.5 ${isContributeMode ? "md:hidden" : "lg:hidden"}`}
         >
           <span
             className={`h-px w-5 bg-text transition-transform ${
@@ -88,7 +88,7 @@ export default function Navigation({ revealDelay = 0 }: NavigationProps) {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.35, ease: "easeInOut" }}
-            className="overflow-hidden bg-bg-soft/95 backdrop-blur-md md:hidden"
+            className={`overflow-hidden bg-bg-soft/95 backdrop-blur-md ${isContributeMode ? "md:hidden" : "lg:hidden"}`}
           >
             <div className="flex flex-col gap-5 px-6 py-6">
               {navItems.map((item) => (

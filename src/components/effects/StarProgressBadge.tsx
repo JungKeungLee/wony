@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useSitePathname } from "@/lib/useSitePathname";
 import { ALL_STAR_IDS, useStarCollection } from "@/context/StarCollectionContext";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { useInstantMotion } from "@/lib/useInstantMotion";
+import StarCollectionStatus from "./StarCollectionStatus";
 
 /** 새 조각을 얻은 직후 실제 누적 개수(1~6)에 따라 보여주는 수집 멘트. 7번째는 완료 연출이 대신한다. */
 export const FOUND_MESSAGES: Record<number, string> = {
@@ -29,6 +31,8 @@ export default function StarProgressBadge() {
   const { isContributeMode } = useSiteMode();
   const { collectedStars, foundNotice, dismissFoundNotice } = useStarCollection();
   const reduced = useReducedMotion() === true;
+  const instant = useInstantMotion();
+  const [statusOpen, setStatusOpen] = useState(false);
 
   useEffect(() => {
     if (foundNotice === null) return;
@@ -45,12 +49,24 @@ export default function StarProgressBadge() {
 
   return (
     <>
-      <div className="pointer-events-none fixed bottom-4 left-4 z-30 flex items-center gap-1.5 text-[11px] tracking-[0.15em] text-star/70">
+      {/* 누르면 수집 현황(모은 조각만 금빛으로 채운 큰 별)을 연다. */}
+      <button
+        type="button"
+        data-star-badge
+        onClick={() => setStatusOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={`기억 조각 ${collectedStars.length} / ${total} - 수집 현황 보기`}
+        className="fixed bottom-2 left-2 z-30 flex items-center gap-1.5 px-2 py-2 text-[11px] tracking-[0.15em] text-star/70 transition-colors hover:text-star"
+      >
         <span aria-hidden>✦</span>
         <span>
           {collectedStars.length} / {total}
         </span>
-      </div>
+      </button>
+
+      <AnimatePresence>
+        {statusOpen && <StarCollectionStatus key="star-status" instant={instant} onClose={() => setStatusOpen(false)} />}
+      </AnimatePresence>
 
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-12 z-[70] flex justify-center px-4 sm:bottom-8">
         <AnimatePresence>
@@ -62,7 +78,11 @@ export default function StarProgressBadge() {
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, transition: { duration: 0.6, ease: "easeIn" } }}
-              className="flex max-w-md flex-col items-center gap-1.5 border border-star/25 bg-bg-soft/90 px-5 py-3 text-center shadow-[0_0_24px_rgba(255,214,120,0.15)] backdrop-blur-sm"
+              onClick={() => {
+                dismissFoundNotice();
+                setStatusOpen(true);
+              }}
+              className="pointer-events-auto flex max-w-md cursor-pointer break-keep flex-col items-center gap-1.5 border border-star/25 bg-bg-soft/90 px-5 py-3 text-center shadow-[0_0_24px_rgba(255,214,120,0.15)] backdrop-blur-sm"
             >
               <span className="text-[11px] tracking-[0.2em] text-star">
                 기억 조각 {foundNotice} / {total}

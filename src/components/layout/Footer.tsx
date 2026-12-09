@@ -121,7 +121,7 @@ export default function Footer() {
         <span aria-hidden className="h-px w-10 bg-white/10" />
 
         {/* 5. 안내 문구 */}
-        <div className="flex flex-col gap-1 text-[11px] leading-snug text-text-soft/70">
+        <div className="flex break-keep flex-col gap-1 text-[11px] leading-snug text-text-soft/70">
           <p>
             본 사이트는 팬들이 만든 비영리 팬 프로젝트이며, WONY의 공식
             웹사이트가 아닙니다.

@@ -88,7 +88,7 @@ export default function ContributeHome() {
                 <span className="font-display shrink-0 text-xs text-star/70">
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <p className="font-serif-kr whitespace-pre-line text-xs leading-relaxed text-text-soft sm:text-sm">
+                <p className="font-serif-kr whitespace-pre-line break-keep text-xs leading-relaxed text-text-soft sm:text-sm">
                   {step}
                 </p>
               </li>
@@ -127,7 +127,7 @@ export default function ContributeHome() {
                   {card.label}
                 </span>
                 <span className="font-serif-kr text-base text-text sm:text-lg">{card.title}</span>
-                <span className="font-serif-kr whitespace-pre-line text-xs leading-relaxed text-text-soft sm:text-sm">
+                <span className="font-serif-kr whitespace-pre-line break-keep text-xs leading-relaxed text-text-soft sm:text-sm">
                   {card.description}
                 </span>
               </Link>
@@ -136,7 +136,7 @@ export default function ContributeHome() {
 
           {/* 3~4. 하단 작은 안내 문구 + 참여 기간 */}
           <motion.div variants={fadeUp} className="flex flex-col items-center gap-3 pt-2">
-            <p className="text-[10px] leading-relaxed text-text-soft/50 sm:text-[11px]">
+            <p className="break-keep text-[10px] leading-relaxed text-text-soft/50 sm:text-[11px]">
               여러분이 남겨주신 편지, 팬아트, 영상은
               <br />
               2026년 연말 서프라이즈 페이지 구성에 사용될 수 있습니다.

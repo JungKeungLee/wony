@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import type { ArchiveItem } from "@/data/archive";
-import { fetchArchiveImageById, getArchiveImageUrl } from "@/lib/archiveImages";
-import { fetchArchiveCommentById } from "@/lib/archiveComments";
-import { archiveEntryToItem, fetchArchiveEntries } from "@/lib/archiveEntries";
+import { getArchiveImageUrl } from "@/lib/archiveImages";
 import type { ArchiveComment, ArchiveImage } from "@/lib/types";
+import { useBodyScrollLock, useEscapeKey } from "@/lib/useModalBehavior";
 
 function pickRandomIndex(length: number, excludeIndex: number | null): number {
   if (length <= 1) return 0;
@@ -19,51 +18,26 @@ function pickRandomIndex(length: number, excludeIndex: number | null): number {
 }
 
 /**
- * HOME 페이지의 작은 "기억 상자". ARCHIVE의 실시간 데이터(date/title/description/tags,
- * Supabase archive_entries)와, 있다면 대표 이미지 / MEMORY NOTE를 archive_id 기준으로
- * 함께 불러와 무작위로 하나씩 열어본다. archive_entries를 직접 등록/수정/삭제해도 이
- * 목록이 항상 최신 상태를 반영하도록 정적 데이터 대신 Supabase에서 가져온다.
- * ARCHIVE 자체의 정렬/필터/데이터는 전혀 건드리지 않는다 - 읽기 전용으로 재활용만 한다.
+ * ARCHIVE 아래의 작은 "기억 상자" - 기록 하나를 무작위로 열어본다. 기록·대표 이미지·MEMORY NOTE는
+ * ARCHIVE 화면(ArchiveContent)이 이미 불러온 것을 그대로 받아 쓴다 - 같은 화면에서 archive_entries를
+ * 다시 조회하거나, 열 때마다 이미지·메모를 하나씩 다시 조회하지 않는다. ARCHIVE에서 기록을
+ * 추가/수정/삭제하면 같은 상태를 보므로 여기에도 바로 반영된다.
  */
-export default function RandomMemoryTeaser() {
-  const [memories, setMemories] = useState<ArchiveItem[]>([]);
+export default function RandomMemoryTeaser({
+  memories,
+  images,
+  comments,
+}: {
+  memories: ArchiveItem[];
+  images: Map<string, ArchiveImage>;
+  comments: Map<string, ArchiveComment>;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [index, setIndex] = useState<number | null>(null);
-  const [image, setImage] = useState<ArchiveImage | null>(null);
-  const [comment, setComment] = useState<ArchiveComment | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchArchiveEntries()
-      .then((rows) => {
-        if (!cancelled) setMemories(rows.map(archiveEntryToItem));
-      })
-      .catch(() => {
-        // 목록을 못 불러오면 버튼이 그냥 비활성 상태로 남는다.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function openMemory(nextIndex: number) {
-    const item = memories[nextIndex];
+  function openMemory(nextIndex: number) {
     setIndex(nextIndex);
     setIsOpen(true);
-    setIsLoading(true);
-    setImage(null);
-    setComment(null);
-    // 대표 이미지/코멘트 조회 실패는 상자를 여는 것 자체를 막을 정도는 아니므로,
-    // 각각 조용히 null로 처리하고 ARCHIVE의 고정 데이터(date/title/description/tags)
-    // 만이라도 보여준다.
-    const [img, note] = await Promise.all([
-      fetchArchiveImageById(item.id).catch(() => null),
-      fetchArchiveCommentById(item.id).catch(() => null),
-    ]);
-    setImage(img);
-    setComment(note);
-    setIsLoading(false);
   }
 
   function handleOpenRandom() {
@@ -75,24 +49,15 @@ export default function RandomMemoryTeaser() {
     setIsOpen(false);
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") closeModal();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(isOpen, closeModal);
 
   const item = index !== null ? memories[index] : null;
+  const image = item ? images.get(item.id) ?? null : null;
+  const comment = item ? comments.get(item.id) ?? null : null;
 
   return (
-    <section className="mx-auto max-w-5xl px-6 pb-20 text-center">
+    <section className="mx-auto max-w-5xl break-keep [overflow-wrap:anywhere] px-6 pb-20 text-center">
       <button
         type="button"
         onClick={handleOpenRandom}
@@ -140,15 +105,7 @@ export default function RandomMemoryTeaser() {
               onClick={(e) => e.stopPropagation()}
               className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-y-auto border border-star/20 bg-bg-soft text-left"
             >
-              {isLoading ? (
-                <div className="flex flex-col items-center gap-3 px-8 py-20 text-center">
-                  <span className="animate-pulse text-xl text-star">✦</span>
-                  <p className="font-serif-kr text-sm text-text-soft">
-                    상자를 여는 중...
-                  </p>
-                </div>
-              ) : (
-                item && (
+              {item && (
                   <>
                     {image && (
                       <div className="relative aspect-video w-full bg-black">
@@ -211,7 +168,6 @@ export default function RandomMemoryTeaser() {
                       </div>
                     </div>
                   </>
-                )
               )}
             </motion.div>
           </motion.div>

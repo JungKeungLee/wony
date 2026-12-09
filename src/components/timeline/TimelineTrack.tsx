@@ -1,6 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { motion } from "framer-motion";
+import { useInstantMotion } from "@/lib/useInstantMotion";
 import type { TimelineMonthData, TimelineImageRow } from "@/lib/types";
 import {
   deleteTimelineImage,
@@ -236,8 +238,20 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
     }
   }
 
+  // 금빛 시간선: 처음 화면에 들어온 달 중 가장 아래 달의 끝까지 이어진다(한 번 이어진 길이는 줄지 않는다).
+  // 스크롤은 건드리지 않는다 - 방문자가 내려간 만큼만 선이 따라 내려온다.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [goldReach, setGoldReach] = useState(0);
+  const instantMotion = useInstantMotion();
+  const handleMonthReveal = useCallback((el: HTMLElement) => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const bottom = el.getBoundingClientRect().bottom - section.getBoundingClientRect().top;
+    setGoldReach((prev) => Math.max(prev, Math.round(bottom)));
+  }, []);
+
   return (
-    <section className="relative mx-auto max-w-5xl px-6 pb-32">
+    <section ref={sectionRef} className="relative mx-auto max-w-5xl px-6 pb-32">
       <input
         ref={fileInputRef}
         type="file"
@@ -248,7 +262,16 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
 
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-[linear-gradient(to_bottom,transparent_0%,rgba(255,255,255,0.16)_6%,rgba(255,255,255,0.16)_94%,transparent_100%)] md:block"
+        className="pointer-events-none absolute inset-y-0 left-[10px] w-px -translate-x-1/2 bg-[linear-gradient(to_bottom,transparent_0%,rgba(255,255,255,0.16)_6%,rgba(255,255,255,0.16)_94%,transparent_100%)] md:left-1/2"
+      />
+      {/* 금빛 시간선 - 위의 옅은 선을 따라 월이 나타날 때마다 아래로 이어진다. */}
+      <motion.div
+        aria-hidden
+        data-timeline-gold
+        className="pointer-events-none absolute left-[10px] top-0 w-[2px] -translate-x-1/2 bg-[linear-gradient(to_bottom,transparent_0%,rgba(255,230,167,0.9)_40px,rgba(255,214,140,0.85)_calc(100%_-_60px),transparent_100%)] shadow-[0_0_10px_rgba(255,226,150,0.55)] md:left-1/2"
+        initial={{ height: 0 }}
+        animate={{ height: instantMotion ? "100%" : goldReach }}
+        transition={instantMotion ? { duration: 0 } : { duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
       />
 
       <HiddenStar id="timeline" className="absolute left-1/2 top-[38%] -translate-x-1/2" />
@@ -270,6 +293,7 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
               isSmallSlotLocked={isTimelineBusy}
               onAddSmallPhoto={(sortOrder) => requestSmallPhoto(data.month, sortOrder)}
               onOpenImage={(images, index, alt) => setModal({ images, index, alt, month: data.month })}
+              onReveal={handleMonthReveal}
             />
             {/* 정식 사이트 챕터 연출: 열두 달 중간쯤에서 한 번만 짧게 감성 문구를
                 끼워 넣는다(요청: "1~2회 정도"). contribute 모드에서는 이 페이지

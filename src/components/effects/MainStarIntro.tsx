@@ -167,7 +167,7 @@ export default function MainStarIntro({ onDone }: MainStarIntroProps) {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0, transition: { duration: CAPTION_IN, ease: "easeOut" } }}
                 exit={{ opacity: 0, y: -6, transition: { duration: CAPTION_OUT, ease: "easeIn" } }}
-                className="font-serif-kr flex max-w-xl flex-col gap-2 text-base leading-relaxed text-text sm:text-xl"
+                className="font-serif-kr flex max-w-xl break-keep flex-col gap-2 text-base leading-relaxed text-text sm:text-xl"
               >
                 {INTRO_CAPTIONS[caption].lines.map((line) => (
                   <p key={line}>{line}</p>

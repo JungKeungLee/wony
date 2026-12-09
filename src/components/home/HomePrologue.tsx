@@ -78,7 +78,7 @@ export default function HomePrologue() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-80px" }}
         transition={prefersReducedMotion ? { duration: 0.4 } : { duration: 0.9, ease: "easeOut" }}
-        className="mx-auto flex max-w-md flex-col items-center gap-6 px-6 pb-24 pt-4 text-center sm:pb-28"
+        className="mx-auto flex max-w-md break-keep flex-col items-center gap-6 px-6 pb-24 pt-4 text-center sm:pb-28"
       >
         <span aria-hidden className="text-sm text-star">
           ✦

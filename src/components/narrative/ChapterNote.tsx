@@ -26,7 +26,7 @@ export default function ChapterNote({ lines, className = "" }: ChapterNoteProps)
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 1, ease: "easeOut" }}
-      className={`font-serif-kr mx-auto max-w-md px-6 py-12 text-center text-sm italic leading-relaxed text-text-soft/80 sm:text-base ${className}`}
+      className={`font-serif-kr mx-auto max-w-md break-keep px-6 py-12 text-center text-sm italic leading-relaxed text-text-soft/80 sm:text-base ${className}`}
     >
       {lines.map((line, i) => (
         <span key={i}>

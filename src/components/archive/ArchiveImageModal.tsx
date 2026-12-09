@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import { getArchiveImageUrl } from "@/lib/archiveImages";
@@ -8,6 +8,7 @@ import { toErrorMessage } from "@/lib/letters";
 import type { ArchiveImage } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { useBodyScrollLock, useEscapeKey } from "@/lib/useModalBehavior";
 
 interface ArchiveImageModalProps {
   archiveId: string | null;
@@ -38,23 +39,8 @@ export default function ArchiveImageModal({
     onClose();
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") closeModal();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
+  useEscapeKey(isOpen, closeModal);
 
   async function handleConfirmDelete() {
     if (!archiveId) return;

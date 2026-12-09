@@ -1,8 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { motion, useInView, type Variants } from "framer-motion";
 import type { TimelineMonthData, TimelineImageRow } from "@/lib/types";
-import { fadeUp } from "@/lib/motion";
+import { useInstantMotion } from "@/lib/useInstantMotion";
 import { getSmallImageSlots, getTimelineImageUrl, getVisibleSmallImages } from "@/lib/timelineImages";
 import TimelineImage from "./TimelineImage";
 import { useSiteMode } from "@/context/SiteModeContext";
@@ -20,6 +21,33 @@ interface TimelineMonthProps {
   isSmallSlotLocked: boolean;
   onAddSmallPhoto: (sortOrder: number) => void;
   onOpenImage: (images: string[], index: number, alt: string) => void;
+  /** 이 달이 화면에 처음 들어온 순간 한 번 - 금빛 시간선을 이 달 끝까지 잇는다. */
+  onReveal: (el: HTMLElement) => void;
+}
+
+/** 월 등장 기준: 화면 아래 15%를 지나 들어오면 한 번만 재생한다(기존 fadeUp과 같은 기준). */
+const MONTH_VIEW = { once: true, margin: "-15% 0px" } as const;
+
+/** 점 -> 날짜 -> 대표 장면 -> 글 순서로 부드럽게 나타난다. instant면 바로 최종 모습. */
+function monthVariants(instant: boolean) {
+  const t = (delay: number, duration = 0.8) => (instant ? { duration: 0 } : { delay, duration, ease: "easeOut" as const });
+  const root: Variants = {
+    hidden: {},
+    visible: { transition: instant ? { duration: 0 } : { staggerChildren: 0.14, delayChildren: 0.15 } },
+  };
+  const dot: Variants = {
+    hidden: { scale: 0, opacity: 0 },
+    visible: { scale: 1, opacity: 1, transition: t(0, 0.5) },
+  };
+  const item: Variants = {
+    hidden: { opacity: 0, y: 18 },
+    visible: { opacity: 1, y: 0, transition: t(0) },
+  };
+  const scene: Variants = {
+    hidden: { opacity: 0, y: 24, scale: 0.97, filter: "blur(6px)" },
+    visible: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", transition: t(0, 1.1) },
+  };
+  return { root, dot, item, scene };
 }
 
 export default function TimelineMonth({
@@ -34,8 +62,20 @@ export default function TimelineMonth({
   isSmallSlotLocked,
   onAddSmallPhoto,
   onOpenImage,
+  onReveal,
 }: TimelineMonthProps) {
   const { isContributeMode } = useSiteMode();
+  const instant = useInstantMotion();
+  const v = monthVariants(instant);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(rootRef, MONTH_VIEW);
+  const onRevealRef = useRef(onReveal);
+  useEffect(() => {
+    onRevealRef.current = onReveal;
+  });
+  useEffect(() => {
+    if (inView && rootRef.current) onRevealRef.current(rootRef.current);
+  }, [inView]);
   const { month, monthLabel, date, title, description, quote, images, featured } = data;
   const cover = images[0];
   const isRight = align === "right";
@@ -51,15 +91,18 @@ export default function TimelineMonth({
 
   return (
     <motion.div
-      variants={fadeUp}
+      ref={rootRef}
+      data-timeline-month={month}
+      variants={v.root}
       initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-15% 0px" }}
+      animate={inView || instant ? "visible" : "hidden"}
       className="relative"
     >
-      <span
+      {/* 시간선 위의 점 - PC는 가운데, 모바일은 왼쪽 여백의 시간선 위. */}
+      <motion.span
         aria-hidden
-        className={`absolute left-1/2 top-3 hidden h-3 w-3 -translate-x-1/2 rounded-full md:block ${
+        variants={v.dot}
+        className={`absolute -left-[14px] top-3 h-3 w-3 -translate-x-1/2 rounded-full md:left-1/2 ${
           featured ? "bg-pink shadow-[0_0_16px_rgba(255,217,226,0.7)]" : "bg-star shadow-[0_0_10px_rgba(255,230,167,0.5)]"
         }`}
       />
@@ -71,12 +114,12 @@ export default function TimelineMonth({
           }`}
         >
           {featured && (
-            <span className="font-display text-[11px] tracking-[0.3em] text-pink">
+            <motion.span variants={v.item} className="font-display text-[11px] tracking-[0.3em] text-pink">
               ✦ FEATURED MONTH
-            </span>
+            </motion.span>
           )}
 
-          <div className={`flex items-baseline gap-3 ${isRight ? "" : "md:flex-row-reverse"}`}>
+          <motion.div variants={v.item} className={`flex items-baseline gap-3 ${isRight ? "" : "md:flex-row-reverse"}`}>
             <span
               className={`font-display text-4xl sm:text-5xl ${
                 featured ? "text-pink/70" : "text-text-soft/30"
@@ -90,9 +133,11 @@ export default function TimelineMonth({
               </span>
               <span className="text-xs text-text-soft">{date}</span>
             </div>
-          </div>
+          </motion.div>
 
-          <div
+          <motion.div
+            data-timeline-scene
+            variants={v.scene}
             className={`relative aspect-[4/3] w-full max-w-md ${featured ? "ring-1 ring-pink/40" : ""}`}
           >
             <TimelineImage
@@ -144,13 +189,13 @@ export default function TimelineMonth({
                 )}
               </div>
             )}
-          </div>
+          </motion.div>
 
-          <h3 className="font-serif-kr text-xl text-text sm:text-2xl">{title}</h3>
-          <p className="max-w-md text-sm text-text-soft sm:text-base">{description}</p>
-          <p className="font-serif-kr max-w-md text-sm text-pink/90 italic">“{quote}”</p>
+          <motion.h3 variants={v.item} className="font-serif-kr break-keep text-xl text-text sm:text-2xl">{title}</motion.h3>
+          <motion.p variants={v.item} className="max-w-md break-keep text-sm text-text-soft sm:text-base">{description}</motion.p>
+          <motion.p variants={v.item} className="font-serif-kr max-w-md break-keep text-sm text-pink/90 italic">“{quote}”</motion.p>
 
-          <div className={`grid w-full max-w-md grid-cols-2 gap-3 ${isRight ? "" : "md:justify-items-end"}`}>
+          <motion.div variants={v.item} className={`grid w-full max-w-md grid-cols-2 gap-3 ${isRight ? "" : "md:justify-items-end"}`}>
             {smallImageSlots.map((image, i) => {
               const sortOrder = i + 1;
               const isUploading = uploadingSmallSlot === sortOrder;
@@ -182,7 +227,7 @@ export default function TimelineMonth({
                 </button>
               );
             })}
-          </div>
+          </motion.div>
         </div>
       </div>
     </motion.div>

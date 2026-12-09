@@ -188,7 +188,7 @@ function WinnerPlaybackModal({ video, onClose }: { video: VideoItem; onClose: ()
           )}
         </div>
         <div className="px-6 py-5 sm:px-8">
-          <p className="font-serif-kr text-lg text-text sm:text-xl">{video.title}</p>
+          <p className="font-serif-kr break-keep [overflow-wrap:anywhere] text-lg text-text sm:text-xl">{video.title}</p>
         </div>
       </motion.div>
     </motion.div>
@@ -288,7 +288,7 @@ function RankCard({
     >
       <span className={`font-display tracking-[0.3em] ${LABEL_CLASS_BY_TIER[tier]}`}>{label}</span>
       <VideoThumbnail video={video} tier={tier} onOpen={onOpen} />
-      <p className={`font-serif-kr text-text ${TITLE_CLASS_BY_TIER[tier]}`}>
+      <p className={`font-serif-kr break-keep [overflow-wrap:anywhere] text-text ${TITLE_CLASS_BY_TIER[tier]}`}>
         {video ? video.title : "선정 준비 중"}
       </p>
     </motion.div>

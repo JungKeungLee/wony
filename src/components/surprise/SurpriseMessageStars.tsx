@@ -24,12 +24,17 @@ interface MessageStar {
 }
 
 function layoutStars(letters: Letter[]): MessageStar[] {
+  const cells = Array.from({ length: MAX_STARS }, (_, index) => index);
+  for (let index = cells.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [cells[index], cells[other]] = [cells[other], cells[index]];
+  }
+
   return letters.map((letter, i) => ({
     letter,
-    // 별들이 서로 너무 붙지 않도록 대략적인 격자 위에 인덱스를 흩뿌린 뒤 약간만 흔든다.
-    left: 10 + ((i * 7) % 5) * 18 + pseudoRandom(i * 3.1 + 1) * 10,
-    top: 12 + Math.floor(i / 5) * 30 + pseudoRandom(i * 4.7 + 2) * 14,
-    size: 5 + pseudoRandom(i * 5.3 + 3) * 5,
+    left: 7 + (cells[i] % 5) * 18 + Math.random() * 12,
+    top: 8 + Math.floor(cells[i] / 5) * 29 + Math.random() * 20,
+    size: 12 + pseudoRandom(i * 5.3 + 3) * 6,
     baseOpacity: 0.55 + pseudoRandom(i * 6.1 + 4) * 0.3,
     delay: pseudoRandom(i * 7.9 + 5) * 3,
     duration: 3.5 + pseudoRandom(i * 8.8 + 6) * 3,
@@ -82,9 +87,10 @@ export default function SurpriseMessageStars() {
             className="absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
             style={{ left: `${star.left}%`, top: `${star.top}%` }}
           >
-            <motion.span
+            <motion.svg
               aria-hidden
-              className="rounded-full bg-star drop-shadow-[0_0_4px_rgba(255,230,167,0.55)]"
+              viewBox="0 0 24 24"
+              className="text-star drop-shadow-[0_0_4px_rgba(255,230,167,0.55)]"
               style={{ width: star.size, height: star.size }}
               animate={
                 prefersReducedMotion
@@ -96,7 +102,9 @@ export default function SurpriseMessageStars() {
                 scale: { duration: star.duration, delay: star.delay, repeat: Infinity, ease: "easeInOut" },
               }}
               whileHover={{ opacity: 1, scale: 1.4, transition: { duration: 0.25 } }}
-            />
+            >
+              <path fill="currentColor" d="M12 1.5l3.2 6.7 7.3 1.1-5.3 5.2 1.3 7.3-6.5-3.5-6.5 3.5 1.3-7.3-5.3-5.2 7.3-1.1z" />
+            </motion.svg>
           </button>
         ))}
       </div>

@@ -14,7 +14,7 @@ export default function LegalPageLayout({ label, title, children }: LegalPageLay
         <h1 className="font-display text-3xl tracking-wide text-text sm:text-5xl">{title}</h1>
       </section>
 
-      <article className="mx-auto max-w-2xl px-6 pb-32 text-sm leading-relaxed text-text-soft sm:text-base">
+      <article className="mx-auto max-w-2xl break-keep [overflow-wrap:anywhere] px-6 pb-32 text-sm leading-relaxed text-text-soft sm:text-base">
         {children}
       </article>
     </main>

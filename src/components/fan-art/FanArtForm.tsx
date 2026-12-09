@@ -144,7 +144,7 @@ export default function FanArtForm() {
             className="flex h-40 flex-col items-center justify-center gap-2 border border-dashed border-white/20 text-text-soft transition-colors hover:border-pink/50 hover:text-pink"
           >
             <span className="text-2xl">＋</span>
-            <span className="text-xs tracking-[0.15em]">
+            <span className="break-keep px-3 text-center text-xs tracking-[0.15em]">
               이미지 선택 (JPG · PNG · WebP, {MAX_IMAGE_MB}MB 이하)
             </span>
           </button>

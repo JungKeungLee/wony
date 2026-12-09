@@ -20,7 +20,7 @@ export default function ArchivePage() {
         <MonthNav />
         <ArchiveContent />
 
-        <p className="mx-auto max-w-3xl px-6 pb-4 pt-4 text-center text-xs leading-relaxed text-text-soft/60">
+        <p className="mx-auto max-w-3xl break-keep px-6 pb-4 pt-4 text-center text-xs leading-relaxed text-text-soft/60">
           {archiveNotice}
         </p>
 

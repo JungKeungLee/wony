@@ -46,6 +46,15 @@ export const HERO_IMAGE_FOCAL_POINT = "center";
  *  /surprise 진입 시점부터 미리 내려받는다(SurpriseEndingVideo). 내용을 바꿀 때는 이름도 바꾼다.)
  */
 export const SURPRISE_ENDING_VIDEO_SRC = "/video/surprise-ending-v3.mp4";
+/**
+ * 같은 엔딩 영상(v3)을 재인코딩 없이 조각(fragmented MP4, 약 1초 단위)으로만 다시 담은 파일 - 화면·소리 데이터는
+ * v3와 같다. MediaSource를 지원하는 브라우저는 이 파일을 한 번만 받으면서 받은 만큼 바로 영상에 넣어 두어,
+ * 재생 시점에 다 못 받았더라도 같은 영상을 처음부터 다시 받지 않고 이어서 재생한다(SurpriseEndingVideo).
+ * MediaSource가 없는 브라우저(iPhone Safari 등)는 기존대로 v3를 쓴다.
+ */
+export const SURPRISE_ENDING_VIDEO_STREAM_SRC = "/video/surprise-ending-v4.mp4";
+/** 위 파일의 형식(H.264 High@5.0 + AAC-LC) - MediaSource.isTypeSupported 확인과 SourceBuffer 생성에 쓴다. */
+export const SURPRISE_ENDING_VIDEO_STREAM_TYPE = 'video/mp4; codecs="avc1.640032, mp4a.40.2"';
 
 /**
  * contribute(참여용 사전 공개) 모드의 참여 기간 표시 문구. 화면에는

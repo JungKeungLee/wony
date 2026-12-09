@@ -51,7 +51,7 @@ export default function NextChapter({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-100px" }}
       transition={{ duration: 1, ease: "easeOut" }}
-      className="mx-auto flex max-w-xl flex-col items-center gap-5 border-t border-white/10 px-6 py-20 text-center sm:py-24"
+      className="mx-auto flex max-w-xl break-keep flex-col items-center gap-5 border-t border-white/10 px-6 py-20 text-center sm:py-24"
     >
       <span className="font-display text-[10px] tracking-[0.4em] text-star/70">{eyebrow}</span>
 

@@ -64,7 +64,7 @@ export default function ArchiveCard({
           />
         </div>
 
-        <div className="order-3 flex flex-1 flex-col gap-2 sm:order-2">
+        <div className="order-3 flex min-w-0 flex-1 flex-col gap-2 break-keep [overflow-wrap:anywhere] sm:order-2">
           <h3 className="font-serif-kr text-lg text-text sm:text-xl">{item.title}</h3>
           {item.description && (
             <p className="text-sm text-text-soft sm:text-base">{item.description}</p>

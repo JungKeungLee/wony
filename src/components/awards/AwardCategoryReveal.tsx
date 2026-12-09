@@ -158,7 +158,7 @@ export default function AwardCategoryReveal({
           style={{ transformPerspective: 700 }}
           className={`flex w-full flex-col items-center gap-3 border bg-bg-soft/50 px-8 py-10 ${moodStyle.cardBorder} ${moodStyle.cardGlow}`}
         >
-          <span className="font-serif-kr whitespace-pre-line text-xl text-text sm:text-2xl">
+          <span className="font-serif-kr whitespace-pre-line break-keep [overflow-wrap:anywhere] text-xl text-text sm:text-2xl">
             [ {title} ]
           </span>
           <p className="font-serif-kr whitespace-pre-line text-sm leading-relaxed text-text-soft sm:text-base">
