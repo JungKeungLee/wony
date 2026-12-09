@@ -1,8 +1,13 @@
 "use client";
 
+/**
+ * [기존 운영 연출] 미리보기 쿠키가 없는 방문자에게 보여주는 편지 봉투 연출(커밋 0c854ec 그대로).
+ * 새 4.5초 연출은 LetterGrid.tsx(미리보기 전용) - 정식 공개 때 이 파일들(*Legacy)을 정리하면 된다.
+ */
+
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { animate } from "framer-motion";
-import { ENVELOPE_TIMING } from "./LetterEnvelope";
+import { ENVELOPE_TIMING } from "./LetterEnvelopeLegacy";
 
 /** 편지마다 조금씩 다른 튀어나오는 방향(-1 왼쪽 ~ 1 오른쪽), 높이, 회전 각도. */
 const SIDE = [-1, 0.85, -0.45, 0.55, -0.8, 0.3];

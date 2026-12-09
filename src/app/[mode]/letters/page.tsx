@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Navigation from "@/components/layout/Navigation";
 import LettersHero from "@/components/letters/LettersHero";
-import LetterGrid from "@/components/letters/LetterGrid";
+import LetterGridSwitch from "@/components/letters/LetterGridSwitch";
 import ChapterNote from "@/components/narrative/ChapterNote";
 import NextChapter from "@/components/narrative/NextChapter";
 
@@ -17,7 +17,7 @@ export default function LettersPage() {
       <main>
         <LettersHero />
         <ChapterNote lines={["올해 하지 못했던 말,", "그리고 꼭 전하고 싶었던 말.", "여기에 하나씩 남았습니다."]} />
-        <LetterGrid />
+        <LetterGridSwitch />
         <NextChapter
           message={["어떤 마음은 글로 남았고,\n어떤 마음은 그림으로 남았습니다."]}
           title="그림으로 남은 마음 보기"

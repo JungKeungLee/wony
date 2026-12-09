@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { fetchApprovedLetters, toErrorMessage } from "@/lib/letters";
 import type { Letter } from "@/lib/types";
 import LetterCard from "./LetterCard";
 import LetterModal from "./LetterModal";
-import LetterEnvelope, { ENVELOPE_REVEAL_TOTAL, type EnvelopePhase } from "./LetterEnvelope";
-import LetterBurstSlot from "./LetterBurstSlot";
+import LetterEnvelope, { type EnvelopePhase } from "./LetterEnvelope";
+import LetterBurstLayer, { type BurstOrigin } from "./LetterBurstLayer";
 import StatusToast from "@/components/ui/StatusToast";
 
 type Status = "loading" | "success" | "error";
-
-/** 봉투에서 튀어나오는 편지 수 - 나머지 편지는 개봉 연출 뒤 목록에 이어서 나타난다. */
-const BURST_COUNT = 6;
 
 export default function LetterGrid() {
   const [status, setStatus] = useState<Status>("loading");
@@ -24,9 +21,13 @@ export default function LetterGrid() {
   const [originId, setOriginId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [phase, setPhase] = useState<EnvelopePhase>("sealed");
+  /** 개봉 순간 봉투와 입구의 화면 위치 - 개봉 연출 레이어가 여기서 시작한다. */
+  const [burstOrigin, setBurstOrigin] = useState<BurstOrigin | null>(null);
   const prefersReducedMotion = useReducedMotion() === true;
   const mouthRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const envelopeRef = useRef<HTMLDivElement>(null);
+  /** 실제 목록의 카드 칸 - 개봉 연출 동안 최종 위치를 지킨 채 숨어 있다가 편지가 내려앉으면 보인다. */
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const openRequestedRef = useRef(false);
 
   const activeIndex = activeId ? letters.findIndex((l) => l.id === activeId) : -1;
@@ -42,19 +43,29 @@ export default function LetterGrid() {
     if (next) setActiveId(next.id);
   }
 
-  /** 봉투 개봉은 한 번만 - 연속 클릭/탭도 ref로 막는다. 모션 줄이기면 즉시 목록을 보여준다. */
+  /**
+   * 봉투 개봉은 한 번만 - 연속 클릭/탭도 ref로 막는다. 페이지는 스크롤하지 않는다.
+   * 모션 줄이기면 연출 없이 즉시 목록을 보여준다.
+   */
   function handleOpenEnvelope() {
     if (openRequestedRef.current) return;
     openRequestedRef.current = true;
-    setPhase(prefersReducedMotion ? "open" : "opening");
-    stageRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    if (prefersReducedMotion) {
+      setPhase("open");
+      return;
+    }
+    const envelope = envelopeRef.current?.getBoundingClientRect();
+    const mouth = mouthRef.current?.getBoundingClientRect();
+    if (!envelope || !mouth) {
+      setPhase("open");
+      return;
+    }
+    setBurstOrigin({
+      envelope: { top: envelope.top, left: envelope.left, width: envelope.width },
+      mouth: { x: mouth.left + mouth.width / 2, y: mouth.top },
+    });
+    setPhase("opening");
   }
-
-  useEffect(() => {
-    if (phase !== "opening") return;
-    const timer = window.setTimeout(() => setPhase("open"), ENVELOPE_REVEAL_TOTAL * 1000);
-    return () => window.clearTimeout(timer);
-  }, [phase]);
 
   function handleLetterUpdated(updated: Letter) {
     setLetters((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -120,60 +131,61 @@ export default function LetterGrid() {
   }
 
   const isOpening = phase === "opening";
-  const burstCount = Math.min(BURST_COUNT, letters.length);
 
   return (
     <>
       <section
-        ref={stageRef}
         aria-label="편지 봉투"
-        className="relative flex min-h-[calc(100svh-4rem)] scroll-mt-16 flex-col items-center overflow-x-clip px-4 pb-32 pt-[clamp(120px,18svh,180px)] sm:px-6 sm:pt-[clamp(130px,19svh,260px)]"
+        className={`relative flex flex-col items-center overflow-x-clip px-4 pb-32 transition-[min-height] duration-700 ease-out motion-reduce:transition-none sm:px-6 ${
+          phase === "sealed" ? "min-h-[calc(100svh-4rem)] justify-center py-16" : "pt-8"
+        } ${isOpening ? "min-h-[calc(100svh-4rem)]" : ""} ${phase === "open" ? "min-h-0" : ""}`}
       >
-        <LetterEnvelope
-          phase={phase}
-          reducedMotion={prefersReducedMotion}
-          mouthRef={mouthRef}
-          onOpen={handleOpenEnvelope}
-        />
+        {phase === "sealed" && (
+          <div ref={envelopeRef}>
+            <LetterEnvelope
+              phase="sealed"
+              reducedMotion={prefersReducedMotion}
+              mouthRef={mouthRef}
+              onOpen={handleOpenEnvelope}
+            />
+          </div>
+        )}
 
         {phase !== "sealed" && (
           <div
-            className={`mx-auto mt-6 grid w-full max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 ${
+            className={`mx-auto grid w-full max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 ${
               isOpening ? "pointer-events-none" : ""
             }`}
           >
-            {letters.map((letter, i) => {
-              const card = (
+            {letters.map((letter, i) => (
+              <div
+                key={letter.id}
+                ref={(el) => {
+                  slotRefs.current[i] = el;
+                }}
+                // 개봉 연출 중에는 자리만 지키고 숨어 있다가, 날아온 편지가 내려앉는 순간 보인다.
+                style={isOpening ? { opacity: 0 } : undefined}
+              >
                 <LetterCard
                   letter={letter}
                   animateIn={false}
                   isActive={activeId !== null && originId === letter.id}
                   onOpen={() => openLetter(letter.id)}
                 />
-              );
-              if (prefersReducedMotion) return <div key={letter.id}>{card}</div>;
-              if (i < burstCount) {
-                return (
-                  <LetterBurstSlot key={letter.id} index={i} mouthRef={mouthRef}>
-                    {card}
-                  </LetterBurstSlot>
-                );
-              }
-              // 7번째 이후 편지는 봉투 연출이 끝날 무렵 목록에 조용히 이어서 나타난다.
-              return (
-                <motion.div
-                  key={letter.id}
-                  initial={isOpening ? { opacity: 0, y: 16 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: ENVELOPE_REVEAL_TOTAL - 0.4, duration: 0.6, ease: "easeOut" }}
-                >
-                  {card}
-                </motion.div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </section>
+
+      {isOpening && burstOrigin && (
+        <LetterBurstLayer
+          letters={letters}
+          origin={burstOrigin}
+          slotRefs={slotRefs}
+          onComplete={() => setPhase("open")}
+        />
+      )}
 
       <LetterModal
         letter={activeLetter}

@@ -19,9 +19,11 @@ interface LetterCardProps {
   onOpen: () => void;
   /** false면 스크롤 등장 효과 없이 바로 보인다(봉투 개봉 연출이 위치/투명도를 직접 다룰 때). */
   animateIn?: boolean;
+  /** false면 상세 화면과 공유하는 layoutId를 쓰지 않는다(개봉 연출용 복제 카드). */
+  sharedLayout?: boolean;
 }
 
-export default function LetterCard({ letter, delay = 0, isActive, onOpen, animateIn = true }: LetterCardProps) {
+export default function LetterCard({ letter, delay = 0, isActive, onOpen, animateIn = true, sharedLayout = true }: LetterCardProps) {
   const from = letter.is_anonymous ? "익명의 팬" : letter.nickname;
   const [showSparks, setShowSparks] = useState(false);
   const prefersReducedMotion = useReducedMotion();
@@ -41,7 +43,7 @@ export default function LetterCard({ letter, delay = 0, isActive, onOpen, animat
       onClick={handleClick}
       disabled={isActive}
       aria-hidden={isActive}
-      layoutId={prefersReducedMotion ? undefined : `letter-envelope-${letter.id}`}
+      layoutId={prefersReducedMotion || !sharedLayout ? undefined : `letter-envelope-${letter.id}`}
       initial={animateIn ? { opacity: 0, y: 24 } : false}
       whileInView={animateIn ? { opacity: 1, y: 0 } : undefined}
       viewport={{ once: true, margin: "-60px" }}

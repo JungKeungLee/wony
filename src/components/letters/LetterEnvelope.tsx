@@ -1,31 +1,24 @@
 "use client";
 
 import type { RefObject } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 
 export type EnvelopePhase = "sealed" | "opening" | "open";
 
 /**
- * 편지 열람 화면의 큰 봉투 연출 타이밍(초). 봉투가 짧게 움찔한 뒤(SHAKE) 덮개가 힘 있게
- * 젖혀지고(FLAP), 그 순간부터 LetterBurstSlot이 편지를 STAGGER 간격으로 튀어 올린다.
+ * 큰 봉투의 개봉 타이밍(초). 봉투가 짧게 움찔한 뒤(SHAKE) 덮개가 힘 있게 젖혀진다(FLAP).
+ * 그 뒤의 금빛 폭발과 편지 비행은 LetterBurstLayer가 맡는다.
  */
 export const ENVELOPE_TIMING = {
   shakeDuration: 0.28,
   flapDelay: 0.24,
   flapDuration: 0.26,
-  launchStart: 0.42,
-  stagger: 0.12,
-  flight: 1.6,
 } as const;
-
-/** 개봉 시작부터 편지 6장이 모두 자리 잡을 때까지(초) - 이후 편지를 고를 수 있다. */
-export const ENVELOPE_REVEAL_TOTAL =
-  ENVELOPE_TIMING.launchStart + ENVELOPE_TIMING.stagger * 5 + ENVELOPE_TIMING.flight;
 
 interface LetterEnvelopeProps {
   phase: EnvelopePhase;
   reducedMotion: boolean;
-  /** 편지가 튀어나오는 봉투 입구 - LetterBurstSlot이 출발 위치로 측정한다. */
+  /** 편지가 튀어나오는 봉투 입구 - 개봉 연출 레이어가 출발 위치로 측정한다. */
   mouthRef: RefObject<HTMLDivElement | null>;
   onOpen: () => void;
 }
@@ -82,7 +75,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
           {/* 덮개 - 윗변을 축으로 위로 젖혀진다(살짝 넘어갔다 돌아오는 ease로 힘 있게). */}
           <motion.div
             aria-hidden
-            initial={false}
+            initial={animateOpening ? { rotateX: 0 } : false}
             animate={{ rotateX: isSealed ? 0 : 180 }}
             transition={
               reducedMotion || phase === "open"
@@ -93,37 +86,38 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
             className="absolute inset-x-0 top-0 z-[3] h-[56%] bg-gradient-to-b from-[#ecdcb3] to-[#d2b880]"
           />
 
-          {/* 밀랍 봉인 - 클릭/탭하면 개봉이 시작된다. 개봉과 동시에 부서지듯 사라진다. */}
-          <AnimatePresence>
-            {isSealed && (
-              <motion.button
-                key="seal"
-                type="button"
-                onClick={onOpen}
-                aria-label="밀랍 봉인을 뜯어 편지 열기"
-                initial={false}
-                exit={
-                  reducedMotion
-                    ? { opacity: 0, transition: { duration: 0 } }
-                    : { scale: [1, 1.25, 0], rotate: 25, opacity: [1, 1, 0], transition: { duration: 0.3, ease: "easeIn" } }
-                }
-                whileHover={reducedMotion ? undefined : { scale: 1.08 }}
-                whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                className="absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#d65a69,#a12a3c_55%,#6c1424)] shadow-[0_6px_16px_rgba(60,0,10,0.55),inset_0_-3px_6px_rgba(0,0,0,0.35)] outline-none ring-pink/70 focus-visible:ring-2 sm:h-20 sm:w-20"
-              >
-                <span className="absolute inset-[7px] rounded-full border border-[#f3c3a0]/45" />
-                <span className="font-display text-xl text-[#f8dcc0] drop-shadow-[0_1px_0_rgba(0,0,0,0.4)] sm:text-2xl">W</span>
-                {!reducedMotion && (
-                  <motion.span
-                    aria-hidden
-                    animate={{ opacity: [0.55, 0, 0.55], scale: [1, 1.35, 1] }}
-                    transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0a3ae]/60"
-                  />
-                )}
-              </motion.button>
-            )}
-          </AnimatePresence>
+          {/* 밀랍 봉인 - 클릭/탭하면 개봉이 시작되고, 개봉 순간 부서지듯 사라진다. */}
+          {isSealed && (
+            <motion.button
+              type="button"
+              onClick={onOpen}
+              aria-label="밀랍 봉인을 뜯어 편지 열기"
+              whileHover={reducedMotion ? undefined : { scale: 1.08 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.94 }}
+              className={`${SEAL_CLASS} cursor-pointer outline-none ring-pink/70 focus-visible:ring-2`}
+            >
+              <SealFace />
+              {!reducedMotion && (
+                <motion.span
+                  aria-hidden
+                  animate={{ opacity: [0.55, 0, 0.55], scale: [1, 1.35, 1] }}
+                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+                  className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0a3ae]/60"
+                />
+              )}
+            </motion.button>
+          )}
+          {animateOpening && (
+            <motion.div
+              aria-hidden
+              initial={{ scale: 1, rotate: 0, opacity: 1 }}
+              animate={{ scale: [1, 1.28, 0], rotate: 28, opacity: [1, 1, 0] }}
+              transition={{ duration: 0.32, ease: "easeIn" }}
+              className={`${SEAL_CLASS} pointer-events-none`}
+            >
+              <SealFace />
+            </motion.div>
+          )}
         </motion.div>
       </div>
 
@@ -136,5 +130,17 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
         봉인을 눌러 편지를 열어보세요
       </p>
     </div>
+  );
+}
+
+const SEAL_CLASS =
+  "absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#d65a69,#a12a3c_55%,#6c1424)] shadow-[0_6px_16px_rgba(60,0,10,0.55),inset_0_-3px_6px_rgba(0,0,0,0.35)] sm:h-20 sm:w-20";
+
+function SealFace() {
+  return (
+    <>
+      <span className="absolute inset-[7px] rounded-full border border-[#f3c3a0]/45" />
+      <span className="font-display text-xl text-[#f8dcc0] drop-shadow-[0_1px_0_rgba(0,0,0,0.4)] sm:text-2xl">W</span>
+    </>
   );
 }
