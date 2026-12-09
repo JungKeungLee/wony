@@ -92,7 +92,7 @@ export const DEFAULT_BGM_SRC = "/audio/Before_the_Snow_Melts.mp3";
 export const SURPRISE_BGM_SRC = "/audio/decembers-quiet-turning.mp3";
 
 /** 배경음악 기본 볼륨 (0~1). 두 트랙 모두 동일하게 적용된다. 사용자가 직접 조절하면 localStorage에 저장되어 이 값을 덮어쓴다. */
-export const DEFAULT_BGM_VOLUME = 0.18;
+export const DEFAULT_BGM_VOLUME = 0.09;
 
 /**
  * Footer에 노출할 공식/관련 채널 링크.
