@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStarCollection, type StarId } from "@/context/StarCollectionContext";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { useHasMounted } from "@/lib/useHasMounted";
@@ -22,6 +22,11 @@ function isDebugDiamondsEnabled(): boolean {
 interface HiddenStarProps {
   id: StarId;
   className?: string;
+  /**
+   * 지정하면(초) 마운트 후 이 시간만큼 기다렸다가, 아직 수집하지 않은 다이아일 때만 한 번
+   * 반짝인다. 메인 첫 화면에서 제목 등장 직후에 쓰인다. 모션 줄이기 설정에서는 생략한다.
+   */
+  sparkleDelay?: number;
 }
 
 /**
@@ -31,13 +36,18 @@ interface HiddenStarProps {
  * 느린 깜빡임만 준다. 실제 클릭 판정 영역은 시각적 크기보다 넉넉하게 잡아 모바일
  * 에서도 탭하기 쉽게 한다.
  */
-export default function HiddenStar({ id, className = "" }: HiddenStarProps) {
+export default function HiddenStar({ id, className = "", sparkleDelay }: HiddenStarProps) {
   const { isCollected, collectStar } = useStarCollection();
   const { isContributeMode } = useSiteMode();
   const hasMounted = useHasMounted();
   const collected = isCollected(id);
   const [justCollected, setJustCollected] = useState(false);
   const debugEnabled = hasMounted && isDebugDiamondsEnabled();
+  const prefersReducedMotion = useReducedMotion() === true;
+  const [sparkleDone, setSparkleDone] = useState(false);
+  // 저장된 수집 상태는 마운트 직후 렌더에서 채워지므로 hasMounted 이후에만 판단한다.
+  const showSparkle =
+    sparkleDelay !== undefined && hasMounted && !collected && !prefersReducedMotion && !sparkleDone;
 
   // 다이아 수집(SURPRISE로 가는 열쇠)은 정식 공개 전 이스터에그다 - contribute
   // 모드에서는 아예 그리지 않는다.
@@ -73,12 +83,25 @@ export default function HiddenStar({ id, className = "" }: HiddenStarProps) {
         className={`text-star ${
           debugEnabled ? "opacity-100" : "drop-shadow-[0_0_4px_rgba(255,230,167,0.5)]"
         } transition-transform duration-500 group-hover:scale-[1.08] group-hover:drop-shadow-[0_0_9px_rgba(255,230,167,0.85)]`}
-        animate={debugEnabled ? undefined : { opacity: [0.65, 0.75, 0.65] }}
+        animate={debugEnabled || prefersReducedMotion ? undefined : { opacity: [0.65, 0.75, 0.65] }}
         transition={{ opacity: { duration: 4, repeat: Infinity, ease: "easeInOut" } }}
         whileHover={{ opacity: 1, transition: { duration: 0.3, ease: "easeOut" } }}
       >
         <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" transform="rotate(45 12 12)" />
       </motion.svg>
+
+      {showSparkle && (
+        <motion.span
+          aria-hidden
+          initial={{ opacity: 0, scale: 0.6, rotate: 0 }}
+          animate={{ opacity: [0, 1, 0], scale: [0.6, 1.5, 1.9], rotate: [0, 30, 45] }}
+          transition={{ delay: sparkleDelay, duration: 0.9, ease: "easeOut" }}
+          onAnimationComplete={() => setSparkleDone(true)}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg text-star drop-shadow-[0_0_8px_rgba(255,230,167,0.9)]"
+        >
+          ✦
+        </motion.span>
+      )}
 
       <AnimatePresence>
         {justCollected && (

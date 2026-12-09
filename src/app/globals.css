@@ -119,4 +119,10 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* 메인 첫 화면: 하이드레이션 전(SSR 초기 스타일)에도 효과 없이 정지 화면으로 보이게 한다. */
+  .hero-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
 }
