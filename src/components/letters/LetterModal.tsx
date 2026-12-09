@@ -33,6 +33,13 @@ interface LetterModalProps {
   onClose: () => void;
   onUpdated: (letter: Letter) => void;
   onDeleted: (id: string) => void;
+  /** 열린 카드와 공유하는 layoutId - 넘겨 보다가 닫아도 처음 연 카드 자리로 돌아간다. */
+  layoutId?: string;
+  /** 목록 전체에서의 위치(0부터) - "3 / 12" 표시용. */
+  position?: { index: number; total: number };
+  /** 없으면 해당 방향 버튼이 비활성화된다. 좌우 방향키도 같은 동작을 한다. */
+  onPrev?: () => void;
+  onNext?: () => void;
 }
 
 interface FieldErrors {
@@ -41,7 +48,16 @@ interface FieldErrors {
   message2027?: string;
 }
 
-export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: LetterModalProps) {
+export default function LetterModal({
+  letter,
+  onClose,
+  onUpdated,
+  onDeleted,
+  layoutId,
+  position,
+  onPrev,
+  onNext,
+}: LetterModalProps) {
   const isOpen = letter !== null;
   const { isContributeMode } = useSiteMode();
   const prefersReducedMotion = useReducedMotion();
@@ -61,13 +77,44 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
 
   const [showOpenSparks, setShowOpenSparks] = useState(false);
   const [prevLetterId, setPrevLetterId] = useState<string | null>(null);
+  /** 좌우로 넘길 때 새 편지가 들어오는 방향(-1 왼쪽에서, 1 오른쪽에서). */
+  const [navDirection, setNavDirection] = useState(0);
+  const paperRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef({ onPrev, onNext, isEditing: false, confirmOpen: false });
 
   // 편지가 바뀔 때(새로 열릴 때)만 반짝임을 켠다 - effect 안에서 곧바로
   // setState하는 대신, 렌더 도중 이전 값과 비교해 갱신하는 React의 표준
   // "prop이 바뀌면 상태를 조정" 패턴을 사용한다(ref 대신 state로 이전 값을 기억).
   if (letter && letter.id !== prevLetterId) {
+    const isNavigation = prevLetterId !== null;
     setPrevLetterId(letter.id);
-    setShowOpenSparks(true);
+    setDeleteError("");
+    if (!isNavigation) setShowOpenSparks(true);
+  }
+  if (!letter && prevLetterId !== null) {
+    setPrevLetterId(null);
+    setNavDirection(0);
+  }
+
+  useEffect(() => {
+    navRef.current = { onPrev, onNext, isEditing, confirmOpen };
+  });
+
+  // 다른 편지로 넘기면 긴 편지를 읽던 스크롤 위치를 처음으로 되돌린다.
+  useEffect(() => {
+    if (paperRef.current) paperRef.current.scrollTop = 0;
+  }, [letter?.id]);
+
+  function goPrev() {
+    if (!onPrev || isEditing) return;
+    setNavDirection(-1);
+    onPrev();
+  }
+
+  function goNext() {
+    if (!onNext || isEditing) return;
+    setNavDirection(1);
+    onNext();
   }
 
   useEffect(() => {
@@ -125,7 +172,20 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
     document.body.style.overflow = "hidden";
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape") {
+        closeModal();
+        return;
+      }
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const nav = navRef.current;
+      const target = e.target as HTMLElement | null;
+      // 수정 중이거나 입력칸에서 커서를 옮기는 방향키는 편지 넘기기로 가로채지 않는다.
+      if (nav.isEditing || nav.confirmOpen || target?.closest("input, textarea, select, [contenteditable]")) return;
+      const handler = e.key === "ArrowLeft" ? nav.onPrev : nav.onNext;
+      if (!handler) return;
+      e.preventDefault();
+      setNavDirection(e.key === "ArrowLeft" ? -1 : 1);
+      handler();
     }
     window.addEventListener("keydown", handleKeyDown);
 
@@ -287,12 +347,12 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
             transition={{ duration: 0.3 }}
             onMouseDown={handleBackdropMouseDown}
             onClick={handleBackdropClick}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 pb-20 backdrop-blur-[2px]"
           >
             {/* 봉투 전체 - LetterCard와 같은 layoutId를 공유해, 카드가 있던 자리에서
                 화면 중앙까지 자연스럽게 이어지는 shared layout 애니메이션을 만든다. */}
             <motion.div
-              layoutId={prefersReducedMotion ? undefined : `letter-envelope-${letter.id}`}
+              layoutId={prefersReducedMotion ? undefined : (layoutId ?? `letter-envelope-${letter.id}`)}
               transition={{ layout: { duration: 0.4, ease: "easeOut" } }}
               onClick={(e) => e.stopPropagation()}
               style={{ perspective: 800 }}
@@ -355,12 +415,13 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
                   {/* 편지지 - 봉투 안에서 밀려 올라오며 펼쳐지는 느낌(translateY + scaleY). 긴
                       편지는 이 영역만 내부 스크롤된다. */}
                   <motion.div
+                    ref={paperRef}
                     variants={paperVariants}
                     initial="initial"
                     animate="animate"
                     exit="exit"
                     style={{ transformOrigin: "top" }}
-                    className="max-h-[75vh] overflow-y-auto rounded-[2px] border border-[#e2d3ab] bg-[#faf4e6] px-6 py-8 shadow-[inset_0_6px_14px_rgba(0,0,0,0.06)] sm:max-h-[73vh] sm:px-9 sm:py-9"
+                    className="max-h-[min(75vh,calc(100svh-11rem))] overflow-y-auto rounded-[2px] border border-[#e2d3ab] bg-[#faf4e6] px-6 py-8 shadow-[inset_0_6px_14px_rgba(0,0,0,0.06)] sm:max-h-[73vh] sm:px-9 sm:py-9"
                   >
                     <motion.div variants={contentVariants} initial="initial" animate="animate" exit="exit">
                       {isEditing ? (
@@ -478,7 +539,14 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
                         </form>
                       ) : (
                         letter && (
-                          <div>
+                          <motion.div
+                            key={letter.id}
+                            initial={
+                              navDirection === 0 || prefersReducedMotion ? false : { opacity: 0, x: navDirection * 28 }
+                            }
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.28, ease: "easeOut" }}
+                          >
                             <p className="font-display text-sm tracking-[0.2em] text-[#a67c2e]">Dear. WONY</p>
 
                             <p className="font-serif-kr mt-6 whitespace-pre-wrap text-base leading-relaxed text-[#3e2f1f] sm:text-lg">
@@ -518,13 +586,39 @@ export default function LetterModal({ letter, onClose, onUpdated, onDeleted }: L
                                 </button>
                               </div>
                             )}
-                          </div>
+                          </motion.div>
                         )
                       )}
                     </motion.div>
                   </motion.div>
                 </div>
               </div>
+
+              {position && position.total > 1 && !isEditing && (
+                <div className="absolute inset-x-0 top-full mt-3 flex items-center justify-center gap-5 text-text">
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    disabled={!onPrev}
+                    aria-label="이전 편지"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-bg/70 text-xl backdrop-blur-sm transition-colors hover:border-pink hover:text-pink disabled:cursor-default disabled:opacity-30 disabled:hover:border-white/25 disabled:hover:text-text"
+                  >
+                    ‹
+                  </button>
+                  <span aria-live="polite" className="min-w-14 text-center text-xs tracking-[0.2em] text-text-soft">
+                    {position.index + 1} / {position.total}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    disabled={!onNext}
+                    aria-label="다음 편지"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-bg/70 text-xl backdrop-blur-sm transition-colors hover:border-pink hover:text-pink disabled:cursor-default disabled:opacity-30 disabled:hover:border-white/25 disabled:hover:text-text"
+                  >
+                    ›
+                  </button>
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}

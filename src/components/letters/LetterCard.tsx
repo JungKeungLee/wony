@@ -17,9 +17,11 @@ interface LetterCardProps {
    * 않게 한다. */
   isActive: boolean;
   onOpen: () => void;
+  /** false면 스크롤 등장 효과 없이 바로 보인다(봉투 개봉 연출이 위치/투명도를 직접 다룰 때). */
+  animateIn?: boolean;
 }
 
-export default function LetterCard({ letter, delay = 0, isActive, onOpen }: LetterCardProps) {
+export default function LetterCard({ letter, delay = 0, isActive, onOpen, animateIn = true }: LetterCardProps) {
   const from = letter.is_anonymous ? "익명의 팬" : letter.nickname;
   const [showSparks, setShowSparks] = useState(false);
   const prefersReducedMotion = useReducedMotion();
@@ -40,22 +42,22 @@ export default function LetterCard({ letter, delay = 0, isActive, onOpen }: Lett
       disabled={isActive}
       aria-hidden={isActive}
       layoutId={prefersReducedMotion ? undefined : `letter-envelope-${letter.id}`}
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={animateIn ? { opacity: 0, y: 24 } : false}
+      whileInView={animateIn ? { opacity: 1, y: 0 } : undefined}
       viewport={{ once: true, margin: "-60px" }}
       whileHover={{ y: -3 }}
       whileTap={{ y: -4, scale: 1.02 }}
       transition={{ duration: 0.8, ease: "easeOut", delay }}
       style={{ opacity: isActive ? 0 : undefined, pointerEvents: isActive ? "none" : undefined }}
-      className="group relative flex flex-col items-center gap-4 border border-white/10 bg-bg-soft/50 px-6 py-10 text-center shadow-[0_0_0_rgba(255,182,204,0)] transition-opacity duration-200 [transition-property:opacity,border-color,background-color,box-shadow] hover:border-pink/50 hover:bg-bg-soft hover:shadow-[0_10px_26px_rgba(255,182,204,0.14)]"
+      className="group relative flex w-full flex-col items-center gap-3 border border-white/10 bg-bg-soft/95 px-3 py-6 sm:gap-4 sm:px-6 sm:py-10 text-center shadow-[0_0_0_rgba(255,182,204,0)] transition-opacity duration-200 [transition-property:opacity,border-color,background-color,box-shadow] hover:border-pink/50 hover:bg-bg-soft hover:shadow-[0_10px_26px_rgba(255,182,204,0.14)]"
     >
       <span
         aria-hidden
-        className="text-4xl transition-transform duration-300 group-hover:-translate-y-1"
+        className="text-3xl transition-transform sm:text-4xl duration-300 group-hover:-translate-y-1"
       >
         💌
       </span>
-      <span className="font-serif-kr text-sm text-text-soft sm:text-base">
+      <span className="font-serif-kr break-all text-sm text-text-soft sm:text-base">
         From. {from}
       </span>
 
