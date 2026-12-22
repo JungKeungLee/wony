@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { SupabaseNotConfiguredError } from "./letters";
 import type { FanArt } from "./types";
+import fanArtThumbs from "@/data/fanArtThumbs.json";
 
 export const FAN_ART_BUCKET = "fan-art";
 
@@ -18,6 +19,13 @@ export async function fetchApprovedFanArt(): Promise<FanArt[]> {
 
   if (error) throw error;
   return (data ?? []) as unknown as FanArt[];
+}
+
+/** 목록용 썸네일(scripts/build-fan-art-thumbs.mjs가 만든다)과 원본 크기. 없으면 null - 원본으로 대신 보여준다. */
+export function getFanArtThumb(id: string): { src: string; width: number; height: number } | null {
+  const entry = (fanArtThumbs as Record<string, { w: number; h: number }>)[id];
+  if (!entry) return null;
+  return { src: `/images/fan-art-thumbs/${id}.webp`, width: entry.w, height: entry.h };
 }
 
 /** image_path로부터 Storage 공개 URL을 계산한다. */

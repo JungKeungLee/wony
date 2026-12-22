@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { fetchApprovedFanArt } from "@/lib/fanArt";
+import { fetchApprovedFanArt, getFanArtThumb } from "@/lib/fanArt";
 import { toErrorMessage } from "@/lib/letters";
 import type { FanArt } from "@/lib/types";
 import FanArtCard from "./FanArtCard";
@@ -21,6 +21,44 @@ const HIGH_PRIORITY_FAN_ART_COUNT = 4;
 
 type Status = "loading" | "success" | "error";
 
+/** 전시 열 수 - 모바일 2열 / sm 3열 / lg 4열(기존 그리드와 같은 기준). */
+function columnsForWidth(width: number) {
+  return width >= 1024 ? 4 : width >= 640 ? 3 : 2;
+}
+
+function useColumnCount() {
+  const [count, setCount] = useState(2);
+  useEffect(() => {
+    const update = () => setCount(columnsForWidth(window.innerWidth));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return count;
+}
+
+/** 명패 높이를 그림 폭 대비 대략 이만큼으로 보고 열 높이를 계산한다. */
+const CAPTION_RATIO = 0.32;
+
+/**
+ * 원본 비율을 지키는 벽돌형 배치 - 작품을 목록 순서대로, 지금까지 가장 짧은 열에 하나씩 건다.
+ * 가로형·세로형·정사각형이 섞여도 열 높이가 고르게 맞고, 읽는 순서(최신순)도 위에서 아래로 유지된다.
+ * 크기를 모르는 작품(썸네일 생성 전 새 작품)은 정사각형으로 보고 자리를 잡는다.
+ */
+function distribute(arts: FanArt[], columns: number) {
+  const cols: { art: FanArt; index: number }[][] = Array.from({ length: columns }, () => []);
+  const heights = new Array<number>(columns).fill(0);
+  arts.forEach((art, index) => {
+    const thumb = getFanArtThumb(art.id);
+    const ratio = thumb ? thumb.height / thumb.width : 1;
+    let target = 0;
+    for (let c = 1; c < columns; c++) if (heights[c] < heights[target] - 0.01) target = c;
+    cols[target].push({ art, index });
+    heights[target] += ratio + CAPTION_RATIO;
+  });
+  return cols;
+}
+
 export default function FanArtGallery() {
   const [status, setStatus] = useState<Status>("loading");
   const [arts, setArts] = useState<FanArt[]>([]);
@@ -28,6 +66,8 @@ export default function FanArtGallery() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [openOrigin, setOpenOrigin] = useState<DOMRect | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const columnCount = useColumnCount();
+  const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
 
   function handleFanArtDeleted(id: string) {
     setArts((prev) => prev.filter((a) => a.id !== id));
@@ -95,18 +135,23 @@ export default function FanArtGallery() {
 
   return (
     <>
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-6 pb-32 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {arts.map((art, i) => (
-          <FanArtCard
-            key={art.id}
-            art={art}
-            delay={(i % 6) * 0.06}
-            loadPriority={i < EAGER_FAN_ART_COUNT ? "eager" : i < HIGH_PRIORITY_FAN_ART_COUNT ? "high" : "lazy"}
-            onOpen={(origin) => {
-              setOpenOrigin(origin);
-              setActiveIndex(i);
-            }}
-          />
+      <div className="mx-auto flex max-w-6xl items-start gap-4 px-4 pb-32 pt-4 sm:gap-7 sm:px-6 lg:gap-9">
+        {columns.map((column, c) => (
+          <div key={c} className="flex min-w-0 flex-1 flex-col gap-8 sm:gap-11">
+            {column.map(({ art, index: i }) => (
+              <FanArtCard
+                key={art.id}
+                art={art}
+                number={i + 1}
+                delay={c * 0.08}
+                loadPriority={i < EAGER_FAN_ART_COUNT ? "eager" : i < HIGH_PRIORITY_FAN_ART_COUNT ? "high" : "lazy"}
+                onOpen={(origin) => {
+                  setOpenOrigin(origin);
+                  setActiveIndex(i);
+                }}
+              />
+            ))}
+          </div>
         ))}
       </div>
 

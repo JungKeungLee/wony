@@ -11,7 +11,8 @@
     "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
     "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy",
     "predev": "node scripts/optimize-static-images.mjs",
-    "cf:images": "node scripts/optimize-static-images.mjs"
+    "cf:images": "node scripts/optimize-static-images.mjs",
+    "fanart:thumbs": "node scripts/build-fan-art-thumbs.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
