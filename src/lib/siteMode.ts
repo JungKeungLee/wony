@@ -77,3 +77,11 @@ export const PREVIEW_COOKIE_NAME = "wony_full_preview";
 
 /** Full Preview 잠금 해제에 쓰는 query parameter 이름(?previewFull=...). */
 export const PREVIEW_QUERY_KEY = "previewFull";
+
+/**
+ * 관리자 화면 표시용 쿠키(화면 분기 전용, 보안 수단 아님). ?previewFull=키로 서명 쿠키를
+ * 받을 때 함께 심는다. 서명 쿠키는 httpOnly라 정적 페이지의 클라이언트가 읽을 수 없어서,
+ * 삭제/수정 버튼을 관리자에게만 그리기 위한 표시를 따로 둔다. 값을 임의로 넣으면 버튼은
+ * 보일 수 있으므로, 실제 비인가 삭제 차단은 DB 권한(RLS)에서 해야 한다.
+ */
+export const ADMIN_UI_COOKIE_NAME = "wony_admin_ui";

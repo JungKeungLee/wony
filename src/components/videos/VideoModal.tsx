@@ -18,6 +18,7 @@ import VideoEditForm from "./VideoEditForm";
 import VoteButton from "./VoteButton";
 import { usePauseMusicWhile } from "@/context/MusicContext";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 
 interface VideoModalProps {
   videos: VideoItem[];
@@ -84,6 +85,7 @@ export default function VideoModal({ videos, index, onClose, onNavigate, onDelet
   const isOpen = video !== null;
 
   const { isContributeMode } = useSiteMode();
+  const isAdmin = useIsAdmin();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -235,8 +237,9 @@ export default function VideoModal({ videos, index, onClose, onNavigate, onDelet
               {deleteError && <p className="mt-2 text-right text-xs text-pink">{deleteError}</p>}
 
               {/* VIDEO는 운영자가 관리하는 구조라, contribute(고객) 모드에서는
-                  수정/삭제 버튼 자체를 보여주지 않는다 - 고객은 조회/재생/투표만 한다. */}
-              {!isContributeMode && (
+                  수정/삭제 버튼 자체를 보여주지 않는다 - 고객은 조회/재생/투표만 한다.
+                  정식 공개 후에도 관리자 표시 쿠키가 있는 화면에서만 보인다. */}
+              {!isContributeMode && isAdmin && (
                 <div className="mt-4 flex justify-end gap-3 border-t border-white/10 pt-4">
                   <button
                     type="button"

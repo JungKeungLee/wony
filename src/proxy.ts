@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  ADMIN_UI_COOKIE_NAME,
   CONTRIBUTE_ALLOWED_PATHS,
   getBaseSiteMode,
   PREVIEW_COOKIE_NAME,
@@ -63,6 +64,13 @@ export async function proxy(request: NextRequest) {
     const response = NextResponse.redirect(redirectUrl);
     response.cookies.set(PREVIEW_COOKIE_NAME, signedCookieValue, {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
+    });
+    // 관리 버튼(삭제/수정) 표시용. 클라이언트가 읽어야 하므로 httpOnly가 아니다(보안 수단 아님).
+    response.cookies.set(ADMIN_UI_COOKIE_NAME, "1", {
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
