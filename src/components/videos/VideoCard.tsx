@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { getPlatformBadge, resolveVideoThumbnail } from "@/lib/videoPlatform";
 import { getCategoryLabel } from "@/lib/videoCategory";
@@ -11,72 +11,103 @@ import type { VideoItem } from "@/lib/types";
 interface VideoCardProps {
   video: VideoItem;
   delay?: number;
-  onOpen: () => void;
+  /** 누른 카드 스크린의 화면 위치를 함께 넘긴다 - 시네마 스크린이 그 자리에서 커진다. */
+  onOpen: (origin: DOMRect | null) => void;
 }
 
+/**
+ * 작은 상영관 스크린 모양의 영상 카드. 어두운 베젤 안의 화면은 평소 조금 어둡게 꺼져 있다가,
+ * 마우스를 올리면 불이 들어오듯 밝아지고 뒤로 썸네일 색의 빛이 은은하게 번진다(PC 전용 -
+ * 같은 썸네일 이미지를 흐리게 겹쳐 쓰므로 추가 요청이 없다). 모바일은 재생 표시를 항상 보여준다.
+ */
 export default function VideoCard({ video, delay = 0, onOpen }: VideoCardProps) {
   const [hasError, setHasError] = useState(false);
   const thumbnail = resolveVideoThumbnail(video);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const showImage = Boolean(thumbnail) && !hasError;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24, scale: 0.97 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+    <motion.figure
+      data-video-card
+      data-video-id={video.id}
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.8, ease: "easeOut", delay }}
-      className="group flex flex-col overflow-hidden border border-white/10 bg-bg-soft/50 transition-colors hover:border-pink/50"
+      className="group flex flex-col"
     >
-      <button type="button" onClick={onOpen} className="flex flex-col text-left">
-        <div className="relative aspect-video w-full overflow-hidden bg-bg-soft">
-          {thumbnail && !hasError ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 외부 플랫폼 썸네일(YouTube 등)이라 next/image 대상이 아님
+      <button
+        type="button"
+        onClick={() => onOpen(screenRef.current?.getBoundingClientRect() ?? null)}
+        className="flex flex-col text-left"
+        aria-label={`${video.title} 보기`}
+      >
+        <div className="relative transition-transform duration-500 ease-out group-hover:-translate-y-1">
+          {/* 스크린 뒤로 번지는 썸네일 색의 빛(PC 호버 전용) */}
+          {showImage && (
+            // eslint-disable-next-line @next/next/no-img-element -- 같은 썸네일을 흐리게 겹친 조명 효과
             <img
-              src={thumbnail}
-              alt={video.title}
+              src={thumbnail!}
+              alt=""
+              aria-hidden
               loading="lazy"
-              onError={() => setHasError(true)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-0 blur-2xl saturate-150 transition-opacity duration-700 sm:block sm:group-hover:opacity-55"
             />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-star/50">
-              <span className="text-2xl">▶</span>
-              <span className="text-[11px] tracking-[0.15em] text-text-soft/50">
-                {getPlatformBadge(video.platform)}
-              </span>
-            </div>
           )}
 
-          <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-            <span className="border border-white/20 bg-black/60 px-2 py-1 text-[10px] tracking-[0.15em] text-text">
-              {getPlatformBadge(video.platform)}
-            </span>
-            <span className="border border-white/20 bg-black/60 px-2 py-1 text-[10px] tracking-[0.15em] text-text-soft">
-              {getCategoryLabel(video.category)}
-            </span>
-          </div>
+          {/* 베젤 */}
+          <div className="relative bg-[#0b0a10] p-1.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-[box-shadow] duration-500 group-hover:ring-star/40">
+            <div ref={screenRef} data-video-screen className="relative aspect-video w-full overflow-hidden bg-black">
+              {showImage ? (
+                // eslint-disable-next-line @next/next/no-img-element -- 외부 플랫폼 썸네일(YouTube 등)이라 next/image 대상이 아님
+                <img
+                  src={thumbnail!}
+                  alt={video.title}
+                  loading="lazy"
+                  onError={() => setHasError(true)}
+                  className="h-full w-full object-cover brightness-[0.8] transition-[filter] duration-700 group-hover:brightness-100"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-bg-soft text-star/50">
+                  <span className="text-2xl">▶</span>
+                  <span className="text-[11px] tracking-[0.15em] text-text-soft/50">{getPlatformBadge(video.platform)}</span>
+                </div>
+              )}
 
-          <span
-            aria-hidden
-            className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-xl text-text">
-              ▶
-            </span>
-          </span>
+              {/* 가장자리 비네트 */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.5))]"
+              />
+
+              <span className="absolute left-2 top-2 border border-white/15 bg-black/55 px-2 py-0.5 font-display text-[10px] tracking-[0.2em] text-text/90 backdrop-blur-sm">
+                {getPlatformBadge(video.platform)}
+              </span>
+
+              <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-star/60 bg-black/50 pl-0.5 text-lg text-star opacity-85 shadow-[0_0_24px_rgba(255,214,120,0.3)] backdrop-blur-sm transition-all duration-500 sm:scale-90 sm:opacity-0 sm:group-hover:scale-100 sm:group-hover:opacity-100">
+                  ▶
+                </span>
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-1 px-4 py-4">
-          <p className="font-serif-kr truncate text-sm text-text sm:text-base">
+        <figcaption className="mt-3 flex flex-col gap-1 px-1">
+          <span className="font-display text-[10px] tracking-[0.25em] text-star/60">
+            {getCategoryLabel(video.category)}
+          </span>
+          <p className="font-serif-kr line-clamp-2 break-keep text-sm leading-relaxed text-text transition-colors duration-300 group-hover:text-star sm:text-base">
             {video.title}
           </p>
-        </div>
+        </figcaption>
       </button>
 
       {VIDEO_VOTING_ENABLED && (
-        <div className="px-4 pb-4">
+        <div className="mt-2 px-1">
           <VoteButton videoId={video.id} />
         </div>
       )}
-    </motion.div>
+    </motion.figure>
   );
 }

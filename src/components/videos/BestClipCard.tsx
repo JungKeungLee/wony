@@ -40,7 +40,7 @@ export default function BestClipCard({ video, rank, onOpen, showVoteButton = tru
   const [playing, setPlaying] = useState(false);
   const embedUrl = inlinePlay ? inlineEmbedUrl(video) : null;
   // 기존 영상 모달과 같은 방식: 재생하는 동안 BGM을 잠시 멈추고, 멈추면(또는 페이지를 떠나면) 되돌린다.
-  usePauseMusicWhile(playing);
+  usePauseMusicWhile(playing, { outMs: 900, inMs: 1400 });
 
   function openModal() {
     setPlaying(false);

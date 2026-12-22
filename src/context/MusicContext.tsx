@@ -28,9 +28,11 @@ interface MusicContextValue {
   volume: number;
   setVolume: (volume: number) => void;
   /** 영상 재생 등 다른 오디오가 필요한 순간에 BGM을 잠시 낮춘다. 사용자의 ON/OFF 선택은 건드리지 않는다. */
-  pauseForOverlay: () => void;
-  /** pauseForOverlay로 낮췄던 BGM을 되돌린다. 그 사이 사용자가 명시적으로 OFF했다면 켜지 않는다. */
-  resumeForOverlay: () => void;
+  /** fadeMs를 주면 그 시간에 걸쳐 소리를 0까지 낮춘 뒤 멈춘다(없으면 바로 멈춤 - 기존 동작). */
+  pauseForOverlay: (fadeMs?: number) => void;
+  /** pauseForOverlay로 낮췄던 BGM을 되돌린다. 그 사이 사용자가 명시적으로 OFF했다면 켜지 않는다.
+   * fadeMs를 주면 0에서 사용자 볼륨까지 그 시간에 걸쳐 올린다. */
+  resumeForOverlay: (fadeMs?: number) => void;
   /**
    * SURPRISE 엔딩처럼 연출상 볼륨을 살짝만 낮추고 싶을 때 쓴다. 사용자가 설정한
    * volume state/localStorage는 전혀 건드리지 않고, 실제 재생 중인 audio 엘리먼트의
@@ -137,6 +139,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const volumeRef = useRef(volume);
   const crossfadeFrameRef = useRef<number | null>(null);
   const endingFadeFrameRef = useRef<number | null>(null);
+  /** 영상 감상용 BGM 페이드(pauseForOverlay/resumeForOverlay의 fadeMs) 진행 프레임. */
+  const overlayFadeFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -202,31 +206,85 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const pauseForOverlay = useCallback(() => {
-    const audio = getActiveAudio();
-    if (audio && !audio.paused) {
-      duckedRef.current = true;
-      audio.pause();
-      setIsPlaying(false);
-    } else {
-      duckedRef.current = false;
+  /** audio의 소리를 지금 값에서 to까지 durationMs에 걸쳐 바꾼다(진행 중인 영상용 페이드는 취소하고 새로 시작). */
+  const rampOverlayVolume = useCallback((audio: HTMLAudioElement, to: number, durationMs: number, onDone?: () => void) => {
+    if (overlayFadeFrameRef.current !== null) cancelAnimationFrame(overlayFadeFrameRef.current);
+    const from = audio.volume;
+    const startedAt = performance.now();
+    function step(now: number) {
+      const progress = Math.min(1, Math.max(0, (now - startedAt) / durationMs));
+      audio.volume = Math.max(0, Math.min(1, from + (to - from) * progress));
+      if (progress < 1) {
+        overlayFadeFrameRef.current = requestAnimationFrame(step);
+      } else {
+        overlayFadeFrameRef.current = null;
+        onDone?.();
+      }
     }
-  }, [getActiveAudio]);
+    overlayFadeFrameRef.current = requestAnimationFrame(step);
+  }, []);
 
-  const resumeForOverlay = useCallback(() => {
-    if (!duckedRef.current) return;
-    duckedRef.current = false;
-    // 영상을 보는 동안 사용자가 직접 MUSIC OFF를 눌렀다면 그 선택을 우선한다.
-    if (readPlayPreference() === "off") return;
-    const audio = getActiveAudio();
-    if (audio) audio.volume = volumeRef.current;
-    audio
-      ?.play()
-      .then(() => setIsPlaying(true))
-      .catch(() => {
-        // 재생이 거부되면 조용히 무시한다. 사용자가 MUSIC ON을 다시 누르면 된다.
-      });
-  }, [getActiveAudio]);
+  const cancelOverlayFade = useCallback(() => {
+    if (overlayFadeFrameRef.current === null) return;
+    cancelAnimationFrame(overlayFadeFrameRef.current);
+    overlayFadeFrameRef.current = null;
+  }, []);
+
+  const pauseForOverlay = useCallback(
+    (fadeMs = 0) => {
+      cancelOverlayFade();
+      const audio = getActiveAudio();
+      if (audio && !audio.paused) {
+        duckedRef.current = true;
+        if (fadeMs > 0) {
+          rampOverlayVolume(audio, 0, fadeMs, () => {
+            audio.pause();
+            setIsPlaying(false);
+          });
+        } else {
+          audio.pause();
+          setIsPlaying(false);
+        }
+      } else {
+        duckedRef.current = false;
+      }
+    },
+    [getActiveAudio, cancelOverlayFade, rampOverlayVolume]
+  );
+
+  const resumeForOverlay = useCallback(
+    (fadeMs = 0) => {
+      if (!duckedRef.current) return;
+      duckedRef.current = false;
+      cancelOverlayFade();
+      const audio = getActiveAudio();
+      // 영상을 보는 동안 사용자가 직접 MUSIC OFF를 눌렀다면 그 선택을 우선한다
+      // (페이드아웃이 끝나기 전에 OFF했다면 남은 소리도 바로 멈춘다).
+      if (readPlayPreference() === "off") {
+        audio?.pause();
+        return;
+      }
+      if (!audio) return;
+      if (!audio.paused) {
+        // 페이드아웃 도중에 다시 돌아온 경우 - 멈추지 않고 원래 볼륨으로 되돌린다.
+        if (fadeMs > 0) rampOverlayVolume(audio, volumeRef.current, fadeMs);
+        else audio.volume = volumeRef.current;
+        return;
+      }
+      audio.volume = fadeMs > 0 ? 0 : volumeRef.current;
+      audio
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+          if (fadeMs > 0) rampOverlayVolume(audio, volumeRef.current, fadeMs);
+        })
+        .catch(() => {
+          // 재생이 거부되면 조용히 무시한다. 사용자가 MUSIC ON을 다시 누르면 된다.
+          audio.volume = volumeRef.current;
+        });
+    },
+    [getActiveAudio, cancelOverlayFade, rampOverlayVolume]
+  );
 
   const ensurePlayback = useCallback(() => {
     if (isContributeMode) return;
@@ -515,11 +573,13 @@ export function useMusic() {
  * active인 동안(영상 모달이 열려 있거나 영상을 재생하는 동안) BGM을 잠시 멈추고, 끝나면 되돌린다
  * (그 사이 사용자가 직접 MUSIC OFF를 눌렀다면 켜지 않는다 - resumeForOverlay 참고).
  */
-export function usePauseMusicWhile(active: boolean) {
+export function usePauseMusicWhile(active: boolean, fade?: { outMs: number; inMs: number }) {
   const { pauseForOverlay, resumeForOverlay } = useMusic();
+  const outMs = fade?.outMs ?? 0;
+  const inMs = fade?.inMs ?? 0;
   useEffect(() => {
     if (!active) return;
-    pauseForOverlay();
-    return () => resumeForOverlay();
-  }, [active, pauseForOverlay, resumeForOverlay]);
+    pauseForOverlay(outMs);
+    return () => resumeForOverlay(inMs);
+  }, [active, pauseForOverlay, resumeForOverlay, outMs, inMs]);
 }

@@ -23,6 +23,8 @@ export default function VideoGrid() {
   /** 현재 열려 있는 Modal이 어느 목록(월 섹션 또는 BEST) 안에서 이전/다음 이동을 해야 하는지 */
   const [modalList, setModalList] = useState<VideoItem[]>([]);
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
+  /** 처음 연 카드 스크린의 위치 - 시네마 스크린이 그 자리에서 커진다(이전/다음 이동 때는 비운다). */
+  const [openOrigin, setOpenOrigin] = useState<DOMRect | null>(null);
   /** null이면 ALL */
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -69,8 +71,9 @@ export default function VideoGrid() {
     setActiveVideo(null);
   }
 
-  function openVideo(list: VideoItem[], video: VideoItem) {
+  function openVideo(list: VideoItem[], video: VideoItem, origin: DOMRect | null = null) {
     setModalList(list);
+    setOpenOrigin(origin);
     setActiveVideo(video);
   }
 
@@ -183,13 +186,13 @@ export default function VideoGrid() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((video, i) => (
                   <VideoCard
                     key={video.id}
                     video={video}
                     delay={(i % 6) * 0.06}
-                    onOpen={() => openVideo(items, video)}
+                    onOpen={(origin) => openVideo(items, video, origin)}
                   />
                 ))}
               </div>
@@ -219,8 +222,12 @@ export default function VideoGrid() {
       <VideoModal
         videos={modalList}
         index={activeIndex}
+        origin={openOrigin}
         onClose={() => setActiveVideo(null)}
-        onNavigate={(i) => setActiveVideo(modalList[i] ?? null)}
+        onNavigate={(i) => {
+          setOpenOrigin(null);
+          setActiveVideo(modalList[i] ?? null);
+        }}
         onDeleted={handleVideoDeleted}
         onUpdated={handleVideoUpdated}
       />
