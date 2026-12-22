@@ -23,6 +23,7 @@ import ImageModal, { type ImageModalState } from "./ImageModal";
 import StatusToast from "@/components/ui/StatusToast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import HiddenStar from "@/components/effects/HiddenStar";
+import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 import ChapterNote from "@/components/narrative/ChapterNote";
 
 /** Timeline 대표 이미지는 4:3 카드 비율에 맞춘다 (Archive/작은 이미지의 16:9와 다름). */
@@ -312,7 +313,7 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
         state={modal}
         onClose={() => setModal(null)}
         onNavigate={(index) => setModal((prev) => (prev ? { ...prev, index } : prev))}
-        onDeleteImage={handleDeleteImageFromModal}
+        onDeleteImage={SITE_EDIT_DELETE_ENABLED ? handleDeleteImageFromModal : undefined}
         nonDeletableIndex={0}
       />
 

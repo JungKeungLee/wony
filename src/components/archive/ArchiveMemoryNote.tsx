@@ -5,6 +5,7 @@ import { toErrorMessage } from "@/lib/letters";
 import type { ArchiveComment } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { SITE_EDIT_DELETE_ENABLED, useIsAdmin } from "@/lib/useIsAdmin";
 
 const MAX_COMMENT = 1000;
 
@@ -17,6 +18,8 @@ interface ArchiveMemoryNoteProps {
 /** Archive 각 항목 하단에 붙는 "✦ 그날의 기록 / MEMORY NOTE" - 코멘트 1개를 보고/추가/수정/삭제한다. */
 export default function ArchiveMemoryNote({ comment, onSave, onDelete }: ArchiveMemoryNoteProps) {
   const { isContributeMode } = useSiteMode();
+  // 코멘트 추가(등록)는 관리자 화면에서만 - 일반 방문자에게는 그리지 않는다.
+  const isAdmin = useIsAdmin();
   const [isEditing, setIsEditing] = useState(false);
   const [text, setText] = useState("");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
@@ -119,6 +122,7 @@ export default function ArchiveMemoryNote({ comment, onSave, onDelete }: Archive
             {comment.comment}
           </p>
           {deleteError && <p className="text-xs text-pink">{deleteError}</p>}
+          {SITE_EDIT_DELETE_ENABLED && (
           <div className="flex gap-3 text-[11px] tracking-[0.1em] text-text-soft/70">
             <button type="button" onClick={startEditing} className="transition-colors hover:text-star">
               [ 수정 ]
@@ -134,8 +138,9 @@ export default function ArchiveMemoryNote({ comment, onSave, onDelete }: Archive
               </button>
             )}
           </div>
+          )}
         </div>
-      ) : (
+      ) : isAdmin ? (
         <button
           type="button"
           onClick={startEditing}
@@ -143,7 +148,7 @@ export default function ArchiveMemoryNote({ comment, onSave, onDelete }: Archive
         >
           [ 코멘트 추가 ]
         </button>
-      )}
+      ) : null}
 
       <ConfirmDialog
         open={confirmOpen}

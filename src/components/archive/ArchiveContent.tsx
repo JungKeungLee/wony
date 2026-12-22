@@ -31,6 +31,7 @@ import ArchiveEntryForm, { type ArchiveEntryMedia } from "./ArchiveEntryForm";
 import StatusToast from "@/components/ui/StatusToast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ChapterNote from "@/components/narrative/ChapterNote";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 import RandomMemoryTeaser from "@/components/home/RandomMemoryTeaser";
 
 const MONTH_LABELS = [
@@ -60,6 +61,7 @@ type EntryFormState =
     };
 
 export default function ArchiveContent() {
+  const isAdmin = useIsAdmin();
   const [entries, setEntries] = useState<ArchiveEntryRow[]>([]);
   const [entriesStatus, setEntriesStatus] = useState<"loading" | "success" | "error">("loading");
   const [images, setImages] = useState<Map<string, ArchiveImage>>(new Map());
@@ -370,6 +372,8 @@ export default function ArchiveContent() {
         className="sr-only"
       />
 
+      {/* 기록 추가(등록)는 관리자 화면에서만 - 일반 방문자에게는 그리지 않는다. */}
+      {isAdmin && (
       <div className="mx-auto flex max-w-[1000px] justify-end px-6 pt-2">
         <button
           type="button"
@@ -379,6 +383,7 @@ export default function ArchiveContent() {
           [ + 기록 추가 ]
         </button>
       </div>
+      )}
 
       {entriesStatus === "loading" && (
         <div className="flex flex-col items-center gap-4 py-24 text-text-soft">

@@ -6,6 +6,7 @@ import { deleteLetter, toErrorMessage, updateLetter } from "@/lib/letters";
 import type { Letter, LetterInput } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 
 const MAX_NICKNAME = 30;
 const MAX_CONTENT = 2000;
@@ -568,7 +569,7 @@ export default function LetterModal({
                             {/* 운영 테스트 전용 구분: 수정/삭제는 관리자 화면에서만 보인다.
                                 고객 화면에서는 이 블록 자체가 렌더링되지 않아, 수정 버튼도
                                 수정 화면 진입 경로도 전혀 존재하지 않는다. */}
-                            {!isContributeMode && (
+                            {SITE_EDIT_DELETE_ENABLED && !isContributeMode && (
                               <div className="mt-6 flex justify-end gap-3 border-t border-[#cbb383]/50 pt-5">
                                 <button
                                   type="button"

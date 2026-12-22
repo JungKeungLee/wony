@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { getArchiveImageUrl } from "@/lib/archiveImages";
 import type { ArchiveImage } from "@/lib/types";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 
 interface ArchivePhotoSlotProps {
   image: ArchiveImage | undefined;
@@ -19,6 +20,7 @@ export default function ArchivePhotoSlot({
   onAddPhoto,
   onOpenPhoto,
 }: ArchivePhotoSlotProps) {
+  const isAdmin = useIsAdmin();
   if (image) {
     return (
       <button
@@ -49,6 +51,8 @@ export default function ArchivePhotoSlot({
     // 이 자리의 높이가 갑자기 바뀌어 아래 콘텐츠가 밀리는 Layout Shift를 막는다.
     // 박스 자체는 테두리/배경 없이 비워두어 크게 눈에 띄는 Placeholder처럼 보이지 않게 한다.
     <div className="relative aspect-video w-full sm:w-[200px] md:w-[220px]">
+      {/* 사진 추가(등록)는 관리자 화면에서만 - 일반 방문자에게는 빈 자리만 남긴다. */}
+      {isAdmin && (
       <button
         type="button"
         onClick={onAddPhoto}
@@ -57,6 +61,7 @@ export default function ArchivePhotoSlot({
       >
         {isUploading ? "등록하는 중..." : "[ 사진 추가 ]"}
       </button>
+      )}
     </div>
   );
 }

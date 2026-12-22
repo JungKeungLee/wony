@@ -17,3 +17,10 @@ function readAdminCookie() {
 export function useIsAdmin() {
   return useSyncExternalStore(subscribeNoop, readAdminCookie, () => false);
 }
+
+/**
+ * 사이트 안의 수정/삭제 기능 스위치. 정식 공개 전 비로그인 사용자의 수정·삭제 권한을 DB(RLS/권한)에서
+ * 막고, 관리자 수정·삭제는 Supabase 대시보드에서 하기로 해 꺼 두었다(supabase/lockdown_public_write.sql).
+ * 켜더라도 DB가 거부하므로 관리자에게도 보여주지 않는다. 등록(추가)은 관리자 화면에서 계속 쓴다.
+ */
+export const SITE_EDIT_DELETE_ENABLED = false;

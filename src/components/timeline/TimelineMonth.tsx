@@ -7,6 +7,7 @@ import { useInstantMotion } from "@/lib/useInstantMotion";
 import { getSmallImageSlots, getTimelineImageUrl, getVisibleSmallImages } from "@/lib/timelineImages";
 import TimelineImage from "./TimelineImage";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { SITE_EDIT_DELETE_ENABLED, useIsAdmin } from "@/lib/useIsAdmin";
 
 interface TimelineMonthProps {
   data: TimelineMonthData;
@@ -65,6 +66,7 @@ export default function TimelineMonth({
   onReveal,
 }: TimelineMonthProps) {
   const { isContributeMode } = useSiteMode();
+  const isAdmin = useIsAdmin();
   const instant = useInstantMotion();
   const v = monthVariants(instant);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export default function TimelineMonth({
               className="h-full w-full"
               sizes="(min-width: 768px) 45vw, 90vw"
             />
-            {!coverImage ? (
+            {!isAdmin ? null : !coverImage ? (
               <button
                 type="button"
                 onClick={(e) => {
@@ -161,6 +163,7 @@ export default function TimelineMonth({
                 {isUploadingCover ? "등록하는 중..." : "[ 사진 추가 ]"}
               </button>
             ) : (
+              SITE_EDIT_DELETE_ENABLED && (
               <div className="absolute bottom-3 right-3 flex gap-2">
                 <button
                   type="button"
@@ -188,6 +191,7 @@ export default function TimelineMonth({
                   </button>
                 )}
               </div>
+              )
             )}
           </motion.div>
 
@@ -215,6 +219,8 @@ export default function TimelineMonth({
                 );
               }
 
+              // 빈 칸의 사진 추가(등록)는 관리자 화면에서만 - 일반 방문자에게는 칸을 그리지 않는다.
+              if (!isAdmin) return null;
               return (
                 <button
                   key={`empty-${sortOrder}`}

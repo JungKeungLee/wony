@@ -6,6 +6,7 @@ import type { ArchiveComment, ArchiveImage } from "@/lib/types";
 import ArchivePhotoSlot from "./ArchivePhotoSlot";
 import ArchiveMemoryNote from "./ArchiveMemoryNote";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 
 interface ArchiveCardProps {
   item: ArchiveItem;
@@ -86,7 +87,8 @@ export default function ArchiveCard({
 
       <ArchiveMemoryNote comment={comment} onSave={onSaveComment} onDelete={onDeleteComment} />
 
-      {/* 제작용 기록 수정/삭제 - 눈에 띄지 않도록 아주 작고 옅게 둔다. */}
+      {/* 제작용 기록 수정/삭제 - 사이트 안 수정/삭제는 꺼 두었다(SITE_EDIT_DELETE_ENABLED 참고). */}
+      {SITE_EDIT_DELETE_ENABLED && (
       <div className="flex justify-end gap-3 pt-1">
         <button
           type="button"
@@ -106,6 +108,7 @@ export default function ArchiveCard({
           </button>
         )}
       </div>
+      )}
     </motion.div>
   );
 }

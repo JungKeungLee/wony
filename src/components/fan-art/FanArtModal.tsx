@@ -8,7 +8,7 @@ import { toErrorMessage } from "@/lib/letters";
 import type { FanArt } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
-import { useIsAdmin } from "@/lib/useIsAdmin";
+import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 import { formatArtNumber } from "./FanArtCard";
 
 interface FanArtModalProps {
@@ -66,7 +66,6 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
   const art = index !== null ? arts[index] : null;
   const instant = useInstantMotion();
   const { isContributeMode } = useSiteMode();
-  const isAdmin = useIsAdmin();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -209,8 +208,8 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
               extra={
                 <>
                   {deleteError && <p className="mt-3 text-center text-xs text-pink">{deleteError}</p>}
-                  {/* 삭제는 관리자 표시 쿠키가 있는 화면에서만 보인다(일반 방문자에게는 그리지 않음). */}
-                  {!isContributeMode && isAdmin && (
+                  {/* 사이트 안 삭제는 꺼 두었다(관리자는 Supabase 대시보드에서 삭제) - SITE_EDIT_DELETE_ENABLED 참고. */}
+                  {SITE_EDIT_DELETE_ENABLED && !isContributeMode && (
                     <div className="pointer-events-auto mt-4 flex justify-center">
                       <button
                         type="button"
