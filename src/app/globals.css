@@ -126,3 +126,13 @@ body {
     filter: none !important;
   }
 }
+
+/* 방송 공개용 무대 모드(?stage=1, StageModeController) - 켠 화면에서만 적용된다.
+   rem 기준이라 글자와 여백이 함께 12.5% 커진다(송출 화면 가독성). */
+html[data-stage] {
+  font-size: 112.5%;
+}
+html[data-stage][data-cursor-idle] *,
+html[data-stage][data-cursor-idle] {
+  cursor: none !important;
+}

@@ -8,6 +8,7 @@ import {
   SURPRISE_ENDING_VIDEO_STREAM_SRC,
   SURPRISE_ENDING_VIDEO_STREAM_TYPE,
 } from "@/lib/constants";
+import EndingStarConvergence, { CONVERGENCE_TOTAL_MS } from "./EndingStarConvergence";
 
 /** BGM이 이 시간(ms)에 걸쳐 서서히 무음이 된 뒤 멈춘다. */
 const BGM_FADE_MS = 2000;
@@ -22,6 +23,9 @@ const OVERLAY_EXIT_DURATION_S = 1.8;
 const CENTER_TRIGGER_TOLERANCE_RATIO = 0.125;
 /** 자동 스크롤이 멈춘 뒤, "See you in 2027 ✦" 화면만 잠깐 더 보여주는 시간(ms). */
 const HOLD_BEFORE_VIDEO_MS = 500;
+/** 재생 단계에 들어선 뒤 이 시간 안에 실제 재생이 시작되지 않으면(느린 회선·자동재생 보류 등)
+ * [마지막 영상 보기] 버튼을 함께 보여준다 - 자동재생이 항상 보장되지는 않기 때문이다. */
+const PLAYBACK_WATCHDOG_MS = 8000;
 /** 재생 시점에 미리 받기가 이 시간(초) 안에 끝날 것으로 보이면, 새로 받지 않고 끝날 때까지
  * 기다렸다가 미리 받은 영상으로 시작한다(오버레이 fade-in 1.2초 안에 시작되는 범위). */
 const PREFETCH_FINISH_WAIT_S = 1;
@@ -97,6 +101,12 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   /** 재생이 끝난 뒤 fade-out 애니메이션까지 마치면 true - 오버레이를 다시 완전히 숨긴다. */
   const [exitDone, setExitDone] = useState(false);
   const [needsManualStart, setNeedsManualStart] = useState(false);
+  /** 소리 포함 자동재생이 막혀 무음으로 재생 중이면 true - [소리 켜기] 버튼을 보여준다. */
+  const [playingMuted, setPlayingMuted] = useState(false);
+  /** 메시지 별이 모여 영상이 되는 전환이 끝났는지 - holding 단계에서 시작해 오버레이가 덮은 뒤 끝난다. */
+  const [convergenceDone, setConvergenceDone] = useState(false);
+  const showConvergence =
+    !prefersReducedMotion && !convergenceDone && (stage === "holding" || stage === "playing");
   const [volume, setVolume] = useState(DEFAULT_ENDING_VOLUME);
   const [volumeOpen, setVolumeOpen] = useState(false);
   const volumeButtonRef = useRef<HTMLButtonElement>(null);
@@ -127,7 +137,13 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   //  - MediaSource 지원 브라우저: 조각 MP4(v4)를 받는 즉시 video에 넣는다. 재생 시점에 다 못 받았어도
   //    받은 데까지 바로 재생하고 나머지는 같은 요청으로 계속 이어 받는다(다시 받는 일이 없다).
   //  - 그 외(iPhone Safari 등): v3 전체를 받아 Blob으로 연결한다(아래 prefetch).
+  //
+  // 사전 로딩 제한: 오프닝과 사진 몽타주가 끝난 뒤(armed)부터 받기 시작한다 - 그 전에는 몽타주 사진과
+  // BGM이 먼저 회선을 쓰도록 양보한다. 엔딩까지는 그 뒤로도 본문 전체를 지나야 하므로 시간이 충분하다.
+  const prefetchStartedRef = useRef(false);
   useEffect(() => {
+    if (!armed || prefetchStartedRef.current) return;
+    prefetchStartedRef.current = true;
     const controller = new AbortController();
     preloadAbortRef.current = controller;
     const progress = prefetchRef.current;
@@ -231,7 +247,7 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     };
-  }, []);
+  }, [armed]);
   /** onPlaying이 한 번이라도 발생하면 true - 그 뒤로는 onCanPlay 등에서 다시
    * play()를 호출해 처음부터 재시작되는 일이 없게 막는 가드. */
   const hasStartedPlaybackRef = useRef(false);
@@ -285,9 +301,25 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   }, [armed]);
 
   // "holding" 상태로 잠깐(약 0.5초) 기존 화면을 더 보여준 뒤 영상 재생 단계로 넘어간다.
+  // 모션 줄이기가 아니면 그 사이 메시지 별들이 화면 가운데로 모여 영상 화면이 되는 전환을 보여준다
+  // (재생 조건은 그대로이고, 재생 시작만 전환 길이만큼 늦어진다).
   useEffect(() => {
     if (stage !== "holding") return;
-    const timer = window.setTimeout(() => setStage("playing"), HOLD_BEFORE_VIDEO_MS);
+    const withConvergence = !prefersReducedMotion;
+    const timer = window.setTimeout(
+      () => setStage("playing"),
+      withConvergence ? HOLD_BEFORE_VIDEO_MS + CONVERGENCE_TOTAL_MS : HOLD_BEFORE_VIDEO_MS
+    );
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+
+  // 재생 단계에서 일정 시간 안에 재생이 시작되지 않으면 수동 재생 버튼을 함께 띄운다.
+  useEffect(() => {
+    if (stage !== "playing") return;
+    const timer = window.setTimeout(() => {
+      if (!hasStartedPlaybackRef.current) setNeedsManualStart(true);
+    }, PLAYBACK_WATCHDOG_MS);
     return () => window.clearTimeout(timer);
   }, [stage]);
 
@@ -391,6 +423,17 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   function handlePlaying() {
     hasStartedPlaybackRef.current = true;
     setNeedsManualStart(false);
+    setPlayingMuted(Boolean(videoRef.current?.muted));
+  }
+
+  /** 무음 자동재생 중 [소리 켜기] - 클릭(사용자 동작) 안에서 소리를 켜므로 브라우저가 허용한다. */
+  function handleUnmute() {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = false;
+    if (video.volume === 0) video.volume = DEFAULT_ENDING_VOLUME;
+    setPlayingMuted(false);
+    if (video.paused) void video.play().catch(() => setNeedsManualStart(true));
   }
 
   function handleVideoError() {
@@ -412,6 +455,7 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
     if (!video) return;
     // 클릭이라는 사용자 제스처 안에서 직접 호출해야 소리 포함 재생이 허용된다.
     video.muted = false;
+    setPlayingMuted(false);
     try {
       await video.play();
     } catch (error) {
@@ -431,6 +475,8 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
   const overlayVisible = stage === "playing" || (stage === "finished" && !exitDone);
 
   return (
+    <>
+    {showConvergence && <EndingStarConvergence onDone={() => setConvergenceDone(true)} />}
     <motion.div
       initial={{ opacity: 0 }}
       animate={
@@ -519,6 +565,15 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
           </AnimatePresence>
         </div>
       )}
+      {playingMuted && stage === "playing" && !needsManualStart && (
+        <button
+          type="button"
+          onClick={handleUnmute}
+          className="absolute bottom-6 left-1/2 min-h-11 -translate-x-1/2 border border-white/30 bg-black/70 px-6 py-2 text-sm tracking-[0.15em] text-text transition-colors hover:border-star hover:text-star"
+        >
+          🔊 소리 켜기
+        </button>
+      )}
       {needsManualStart && stage === "playing" && (
         <button
           type="button"
@@ -529,5 +584,6 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
         </button>
       )}
     </motion.div>
+    </>
   );
 }

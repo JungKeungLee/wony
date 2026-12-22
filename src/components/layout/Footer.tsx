@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useSitePathname } from "@/lib/useSitePathname";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import FinalPageLight, { type LightOrigin } from "./FinalPageLight";
 import { fadeUp } from "@/lib/motion";
 import { CONTACT_EMAIL, FOOTER_LEGAL_LINKS, FOOTER_SOCIAL_LINKS } from "@/lib/constants";
 import { useStarCollection } from "@/context/StarCollectionContext";
@@ -79,10 +81,17 @@ export default function Footer() {
   const { isUnlocked } = useStarCollection();
   const { isContributeMode } = useSiteMode();
   const showFinalPageLink = isUnlocked && pathname !== "/surprise";
+  const prefersReducedMotion = useReducedMotion();
+  /** [ THE FINAL PAGE ]를 누른 자리 - 있으면 금빛이 번지며 /surprise로 이어진다(FinalPageLight). */
+  const [lightOrigin, setLightOrigin] = useState<LightOrigin | null>(null);
 
   if (isContributeMode) return <ContributeFooter />;
 
   return (
+    <>
+    {lightOrigin && (
+      <FinalPageLight origin={lightOrigin} href="/surprise" onFinished={() => setLightOrigin(null)} />
+    )}
     <motion.footer
       initial="hidden"
       whileInView="visible"
@@ -160,6 +169,14 @@ export default function Footer() {
         {showFinalPageLink && (
           <Link
             href="/surprise"
+            onClick={(e) => {
+              // 새 탭 열기(보조 키·가운데 버튼)나 모션 줄이기는 기존 링크 그대로 둔다.
+              if (prefersReducedMotion || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              if (lightOrigin) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              setLightOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+            }}
             className="mt-2 border border-star/30 px-5 py-2 text-[11px] tracking-[0.2em] text-star/80 transition-colors hover:border-star hover:text-star"
           >
             [ THE FINAL PAGE ]
@@ -167,5 +184,6 @@ export default function Footer() {
         )}
       </div>
     </motion.footer>
+    </>
   );
 }

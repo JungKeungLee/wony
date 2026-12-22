@@ -12,9 +12,16 @@ import SurpriseCredits from "./SurpriseCredits";
 import SurpriseFinal from "./SurpriseFinal";
 import SurpriseEndingVideo from "./SurpriseEndingVideo";
 import { useAutoScroll } from "./useAutoScroll";
+import { useMusic } from "@/context/MusicContext";
+import { readStageMode } from "@/lib/stageMode";
 
 export default function SurpriseExperience() {
   const prefersReducedMotion = useReducedMotion();
+  const { ensurePlayback } = useMusic();
+  // SurpriseGate가 마운트 이후에만 이 컴포넌트를 그리므로 첫 렌더에서 바로 읽어도 서버 렌더와 어긋나지 않는다.
+  const [stageMode] = useState(readStageMode);
+  /** 무대 모드에서는 "소리를 켜고 시작" 버튼을 누른 뒤에 오프닝부터 시작한다(일반 방문자는 바로 시작). */
+  const [stageStarted, setStageStarted] = useState(!stageMode);
   const [introDone, setIntroDone] = useState(false);
   const [montageDone, setMontageDone] = useState(false);
   const finalSectionRef = useRef<HTMLElement>(null);
@@ -28,6 +35,21 @@ export default function SurpriseExperience() {
   });
 
   const showControl = state === "running" || state === "paused";
+
+  // 무대 모드: 스페이스로 자동 스크롤을 멈추거나 다시 진행한다(입력 중이거나 버튼에 포커스가 있으면 그대로 둔다).
+  useEffect(() => {
+    if (!stageMode || !showControl) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.code !== "Space" || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, button, a, [contenteditable]")) return;
+      e.preventDefault();
+      if (state === "running") pause();
+      else resume();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [stageMode, showControl, state, pause, resume]);
 
   // /surprise에 새로 진입할 때는 반드시 맨 처음(Opening/Intro)부터 시작해야 한다.
   // 브라우저나 Next.js router가 이 경로의 이전 스크롤 위치(예: 이전에 마지막
@@ -50,6 +72,27 @@ export default function SurpriseExperience() {
   // "See you in 2027 ✦" 도달 여부 확인은 Intro/사진 몽타주가 모두 끝난 뒤에만
   // 시작한다 - 그 전에는(마운트 직후 포함) 절대 엔딩 트리거를 감시하지 않는다.
   const endingTriggerArmed = introDone && montageDone;
+
+  if (!stageStarted) {
+    return (
+      <main className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-8 bg-bg px-6 text-center">
+        <span className="font-display text-xs tracking-[0.5em] text-star">THE FINAL PAGE</span>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => {
+            // 이 클릭(사용자 동작) 안에서 BGM을 시작해 두면, 이후 엔딩 영상도 소리와 함께 재생될 수 있다.
+            ensurePlayback();
+            setStageStarted(true);
+          }}
+          className="border border-star/40 px-10 py-4 font-serif-kr text-base tracking-[0.15em] text-text transition-colors hover:border-star hover:text-star"
+        >
+          소리를 켜고 시작합니다 ✦
+        </button>
+        <p className="text-xs tracking-[0.1em] text-text-soft/70">무대 모드 · 스페이스로 자동 스크롤을 멈추고 다시 진행할 수 있습니다</p>
+      </main>
+    );
+  }
 
   return (
     <main className="relative">

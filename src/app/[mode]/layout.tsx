@@ -10,6 +10,7 @@ import StarField from "@/components/effects/StarField";
 import StarProgressBadge from "@/components/effects/StarProgressBadge";
 import StarUnlockCelebration from "@/components/effects/StarUnlockCelebration";
 import YearEndCountdown from "@/components/effects/YearEndCountdown";
+import StageModeController from "@/components/effects/StageModeController";
 import Footer from "@/components/layout/Footer";
 import "../globals.css";
 
@@ -88,6 +89,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[mo
                 <StarProgressBadge />
                 <StarUnlockCelebration />
                 <YearEndCountdown />
+                <StageModeController />
               </StarCollectionProvider>
             </MusicProvider>
           </CinematicTransitionProvider>
