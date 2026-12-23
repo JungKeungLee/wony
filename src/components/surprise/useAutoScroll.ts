@@ -75,27 +75,50 @@ export function useAutoScroll({ stopAtRef, enabled }: UseAutoScrollOptions) {
     lastTimestampRef.current = null;
     pendingPixelsRef.current = 0;
 
+    // 성능: 매 프레임 scrollBy 직후 getBoundingClientRect/scrollHeight를 읽으면 그때마다 스타일·레이아웃을
+    // 강제로 다시 계산한다(측정상 이 페이지 메인 스레드 사용의 가장 큰 몫). 멈춤 조건은 그대로 두고,
+    // 멈춤 대상이 화면 안에 들어왔을 때만 위치를 재고, 문서 높이는 250ms마다 한 번만 다시 읽는다.
+    const stopTarget = stopAtRef.current;
+    let stopTargetVisible = stopTarget === null;
+    const observer =
+      stopTarget && typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            stopTargetVisible = entry.isIntersecting;
+          })
+        : null;
+    if (stopTarget && observer) observer.observe(stopTarget);
+    else stopTargetVisible = true;
+    let maxScroll = 0;
+    let maxScrollReadAt = -Infinity;
+
     function step(timestamp: number) {
       if (lastTimestampRef.current === null) lastTimestampRef.current = timestamp;
       const deltaSeconds = (timestamp - lastTimestampRef.current) / 1000;
       lastTimestampRef.current = timestamp;
 
       const stopEl = stopAtRef.current;
-      if (stopEl && isNearViewportCenter(stopEl)) {
+      if (stopEl && (stopTargetVisible || stopEl !== stopTarget) && isNearViewportCenter(stopEl)) {
         setState("stopped");
         return;
       }
 
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (window.scrollY >= maxScroll - 1) {
-        setState("stopped");
-        return;
+      // 페이지 끝 도달 확인도 250ms마다(끝에서는 브라우저가 스크롤을 더 내리지 않으므로 보이는 차이는 없다).
+      if (timestamp - maxScrollReadAt >= 250) {
+        maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        maxScrollReadAt = timestamp;
+        if (window.scrollY >= maxScroll - 1) {
+          setState("stopped");
+          return;
+        }
       }
 
       pendingPixelsRef.current += SPEED_PX_PER_SEC * deltaSeconds;
       const wholePixels = Math.floor(pendingPixelsRef.current);
       if (wholePixels >= 1) {
-        window.scrollBy(0, wholePixels);
+        // 사이트 전체가 html { scroll-behavior: smooth }라서 그냥 scrollBy를 부르면 1px짜리 부드러운 스크롤이
+        // 매 프레임 새로 시작·중단되어, 기기 부하에 따라 실제 속도가 75px/s ~ 15px/s로 들쭉날쭉했다(측정).
+        // 프레임마다 정확한 양을 즉시 옮겨 어느 기기에서나 설계값(SPEED_PX_PER_SEC)대로 흐르게 한다.
+        window.scrollBy({ top: wholePixels, behavior: "instant" });
         pendingPixelsRef.current -= wholePixels;
       }
       rafIdRef.current = requestAnimationFrame(step);
@@ -103,6 +126,7 @@ export function useAutoScroll({ stopAtRef, enabled }: UseAutoScrollOptions) {
 
     rafIdRef.current = requestAnimationFrame(step);
     return () => {
+      observer?.disconnect();
       if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
     };
   }, [enabled, state, stopAtRef]);

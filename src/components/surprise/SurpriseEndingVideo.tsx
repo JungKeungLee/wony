@@ -280,8 +280,21 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
       }
     }
 
+    // 성능: 자동 스크롤 중에는 scroll 이벤트가 매 프레임 오므로, 문구가 화면 안에 있을 때만 위치를 잰다
+    // (화면 밖이면 중심 부근일 수 없다 - 조건은 그대로). 매 프레임 강제 레이아웃을 피한다.
+    const target = finalMessageRef.current;
+    let targetVisible = !target || typeof IntersectionObserver === "undefined";
+    const observer =
+      target && !targetVisible
+        ? new IntersectionObserver(([entry]) => {
+            targetVisible = entry.isIntersecting;
+            if (targetVisible) handleScroll();
+          })
+        : null;
+    if (target && observer) observer.observe(target);
+
     function handleScroll() {
-      if (rafId !== null) return;
+      if (rafId !== null || !targetVisible) return;
       rafId = requestAnimationFrame(checkCenter);
     }
 
@@ -293,6 +306,7 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
     window.addEventListener("resize", handleScroll);
 
     return () => {
+      observer?.disconnect();
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
       if (rafId !== null) cancelAnimationFrame(rafId);
