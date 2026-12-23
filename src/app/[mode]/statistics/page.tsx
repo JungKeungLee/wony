@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Navigation from "@/components/layout/Navigation";
 import StatisticsHero from "@/components/statistics/StatisticsHero";
 import ByTheNumbersSection from "@/components/statistics/ByTheNumbersSection";
+import BroadcastRings from "@/components/statistics/BroadcastRings";
 import RecordCard from "@/components/statistics/RecordCard";
 import QuoteOfTheYear from "@/components/statistics/QuoteOfTheYear";
 import TopList from "@/components/statistics/TopList";
@@ -34,6 +35,8 @@ export default function StatisticsPage() {
         <StatisticsHero />
 
         <ByTheNumbersSection />
+
+        <BroadcastRings />
 
         <ChapterNote lines={["숫자로 남겨놓고 보니", "참 많은 시간을 함께했습니다."]} />
 

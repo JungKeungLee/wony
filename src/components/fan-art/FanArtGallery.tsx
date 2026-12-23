@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { fetchApprovedFanArt, getFanArtThumb } from "@/lib/fanArt";
 import { toErrorMessage } from "@/lib/letters";
 import type { FanArt } from "@/lib/types";
 import FanArtCard from "./FanArtCard";
 import FanArtModal from "./FanArtModal";
+import FanArtStarMosaic from "./FanArtStarMosaic";
 import StatusToast from "@/components/ui/StatusToast";
 
 /**
@@ -66,6 +67,8 @@ export default function FanArtGallery() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [openOrigin, setOpenOrigin] = useState<DOMRect | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [mosaicOpen, setMosaicOpen] = useState(false);
+  const closeMosaic = useCallback(() => setMosaicOpen(false), []);
   const columnCount = useColumnCount();
   const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
 
@@ -135,7 +138,7 @@ export default function FanArtGallery() {
 
   return (
     <>
-      <div className="mx-auto flex max-w-6xl items-start gap-4 px-4 pb-32 pt-4 sm:gap-7 sm:px-6 lg:gap-9">
+      <div className="mx-auto flex max-w-6xl items-start gap-4 px-4 pb-16 pt-4 sm:gap-7 sm:px-6 lg:gap-9">
         {columns.map((column, c) => (
           <div key={c} className="flex min-w-0 flex-1 flex-col gap-8 sm:gap-11">
             {column.map(({ art, index: i }) => (
@@ -154,6 +157,32 @@ export default function FanArtGallery() {
           </div>
         ))}
       </div>
+
+      {/* 전시의 마지막 - 모든 작품이 하나의 별로 모이는 모자이크 */}
+      <div className="flex flex-col items-center gap-3 px-6 pb-32 text-center">
+        <span aria-hidden className="text-star/60">✦</span>
+        <p className="break-keep font-serif-kr text-sm text-text-soft sm:text-base">
+          여기까지 {arts.length}점의 작품을 함께 보셨습니다
+        </p>
+        <button
+          type="button"
+          onClick={() => setMosaicOpen(true)}
+          className="mt-2 border border-star/40 px-7 py-3 text-xs tracking-[0.25em] text-star transition-colors hover:border-star hover:bg-star/10"
+        >
+          ✦ 모두의 별 보기
+        </button>
+      </div>
+
+      <FanArtStarMosaic
+        arts={arts}
+        open={mosaicOpen}
+        onClose={closeMosaic}
+        onSelect={(i, origin) => {
+          setMosaicOpen(false);
+          setOpenOrigin(origin);
+          setActiveIndex(i);
+        }}
+      />
 
       <FanArtModal
         arts={arts}

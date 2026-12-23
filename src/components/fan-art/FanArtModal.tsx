@@ -31,6 +31,8 @@ const DIM_S = 0.35;
 const RETURN_S = 0.5;
 const ZOOM_EASE = [0.22, 1, 0.36, 1] as const;
 const SWIPE_MIN_PX = 50;
+/** 전시 관람(자동 넘김) - 한 작품을 보여주는 시간. 다음 작품 원본 1장만 미리 받는다. */
+const TOUR_MS = 7000;
 
 /** 작은 원본은 원래 크기의 이 배수까지만 키운다 - 더 키우면 흐려져 작품이 상해 보인다. */
 const MAX_UPSCALE = 2;
@@ -72,6 +74,39 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
   /** 닫는 중이면 작품이 돌아갈 목록 액자 위치(보이지 않으면 null - 그냥 어두워지며 닫힌다). */
   const [closing, setClosing] = useState<{ target: DOMRect | null } | null>(null);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
+  /** 전시 관람 중인지 - 전체화면(지원 브라우저)으로 7초마다 조명이 꺼졌다 다음 작품에서 켜진다. BGM은 그대로. */
+  const [touring, setTouring] = useState(false);
+
+  function startTour() {
+    setTouring(true);
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+
+  function stopTour() {
+    setTouring(false);
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+
+  // 전체화면을 Esc 등으로 빠져나오면 관람도 멈춘다.
+  useEffect(() => {
+    if (!touring) return;
+    const onChange = () => {
+      if (!document.fullscreenElement) setTouring(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [touring]);
+
+  // 관람 중: 다음 작품 원본 1장만 미리 받아 두고, TOUR_MS 뒤 넘긴다(손으로 넘기면 시간이 다시 시작).
+  useEffect(() => {
+    if (!touring || index === null || arts.length < 2 || closing) return;
+    const next = arts[(index + 1) % arts.length];
+    const preload = new Image();
+    preload.src = getFanArtImageUrl(next.image_path);
+    const timer = window.setTimeout(() => onNavigate((index + 1) % arts.length), TOUR_MS);
+    return () => window.clearTimeout(timer);
+  }, [touring, index, arts, closing, onNavigate]);
 
   function finishClose() {
     setClosing(null);
@@ -80,6 +115,7 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
 
   function closeModal() {
     if (!art || closing) return;
+    if (touring) stopTour();
     setConfirmOpen(false);
     setDeleteError("");
     if (instant) {
@@ -173,6 +209,22 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
           >
             ✕
           </motion.button>
+
+          {arts.length > 1 && !closing && (
+            <button
+              type="button"
+              onClick={touring ? stopTour : startTour}
+              className="pointer-events-auto absolute left-3 top-3 flex h-11 items-center gap-2 px-2 text-[11px] tracking-[0.2em] text-text/60 transition-colors hover:text-star sm:left-6 sm:top-6"
+            >
+              {touring ? "❚❚ 관람 멈춤" : "▷ 전시 관람"}
+            </button>
+          )}
+
+          {touring && !closing && (
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-white/5">
+              <span key={art.id} className="block h-full origin-left bg-star/50" style={{ animation: `tour-progress ${TOUR_MS}ms linear forwards` }} />
+            </span>
+          )}
 
           {arts.length > 1 && !closing && (
             <>

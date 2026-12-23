@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useHasMounted } from "@/lib/useHasMounted";
+import RevealChars from "./RevealChars";
 
 interface SurpriseOpeningProps {
   onComplete: () => void;
@@ -99,29 +100,14 @@ export default function SurpriseOpening({ onComplete }: SurpriseOpeningProps) {
           THE FINAL PAGE
         </motion.span>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 6, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={
-            prefersReducedMotion ? { duration: 0.3 } : { duration: 0.9, delay: 2.5, ease: "easeOut" }
-          }
-          className="font-display text-2xl tracking-wide text-text sm:text-4xl"
-        >
-          2026년의 마지막 페이지
-        </motion.h1>
+        {/* 제목과 서브 문구는 한 글자씩 흐림에서 선명하게 - 시작 시점은 기존 흐름(2.5s / 5.0s 부근)에 맞춘다. */}
+        <h1 className="caption-legible font-display text-2xl tracking-wide text-text sm:text-4xl">
+          <RevealChars text="2026년의 마지막 페이지" delayMs={prefersReducedMotion ? 0 : 2500} stepMs={70} durationMs={900} />
+        </h1>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={
-            prefersReducedMotion ? { duration: 0.3 } : { duration: 0.8, delay: 5.0, ease: "easeOut" }
-          }
-          className="font-serif-kr text-sm text-text-soft sm:text-base"
-        >
-          우리의 2026년은
-          <br />
-          여기까지 기록되었습니다.
-        </motion.p>
+        <p className="caption-legible font-serif-kr text-sm leading-relaxed text-text-soft sm:text-base">
+          <RevealChars text={"우리의 2026년은\n여기까지 기록되었습니다."} delayMs={prefersReducedMotion ? 0 : 4700} stepMs={40} durationMs={700} />
+        </p>
       </div>
     </motion.div>
   );

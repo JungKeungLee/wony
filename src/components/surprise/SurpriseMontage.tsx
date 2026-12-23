@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { fetchTimelineImages, getTimelineImageUrl } from "@/lib/timelineImages";
+import RevealChars from "./RevealChars";
 import type { TimelineImageRow } from "@/lib/types";
 
 const MAX_PHOTOS = 12;
@@ -140,25 +141,29 @@ export default function SurpriseMontage({ onComplete }: SurpriseMontageProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0.2 : 1, ease: "easeOut" }}
-            className="font-display text-2xl tracking-wide text-text sm:text-3xl"
+            className="caption-legible font-display text-2xl tracking-wide text-text sm:text-3xl"
           >
-            우리가 함께 만든 2026년
+            <RevealChars text="우리가 함께 만든 2026년" delayMs={prefersReducedMotion ? 0 : 150} stepMs={55} durationMs={800} />
           </motion.p>
         )}
       </AnimatePresence>
 
-      {phase === "photos" && (
-        <motion.p
-          key={caption}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0.2 : 0.7, ease: "easeOut" }}
-          className="font-serif-kr text-sm tracking-[0.1em] text-text-soft sm:text-base"
-        >
-          {caption}
-        </motion.p>
-      )}
+      {/* 자막 - 바뀔 때 앞 문장이 흐려지며 물러난 뒤(쉼), 다음 문장이 한 글자씩 선명해진다. */}
+      <div className="flex min-h-[1.75rem] items-center justify-center">
+        <AnimatePresence mode="wait">
+          {phase === "photos" && (
+            <motion.p
+              key={caption}
+              initial={{ opacity: 1 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, filter: "blur(6px)", transition: { duration: prefersReducedMotion ? 0.1 : 0.45 } }}
+              className="caption-legible font-serif-kr text-sm tracking-[0.1em] text-text-soft sm:text-base"
+            >
+              <RevealChars text={caption} delayMs={prefersReducedMotion ? 0 : 250} stepMs={60} durationMs={750} />
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

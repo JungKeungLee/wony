@@ -81,17 +81,32 @@ export default function SurpriseMessage() {
     <section className="px-6 pb-12 pt-32 sm:pb-16 sm:pt-40">
       <div className="mx-auto flex max-w-[700px] flex-col items-center gap-16 text-center sm:gap-20">
         {MESSAGE_BLOCKS.map((block, i) => (
+          // 문단 안의 줄이 하나씩 흐림에서 선명하게 떠오른다(줄 사이에 짧은 쉼). 강조 문장은 조금 더 천천히.
           <motion.p
             key={i}
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial="hidden"
+            whileInView="shown"
             viewport={{ once: true, margin: "-15% 0px" }}
-            transition={
-              prefersReducedMotion ? { duration: 0.4 } : { duration: 1.1, ease: "easeOut" }
-            }
-            className={`whitespace-pre-line ${blockClassName(block.variant)}`}
+            variants={{
+              hidden: {},
+              shown: { transition: { staggerChildren: prefersReducedMotion ? 0 : block.variant === "quote" ? 0.5 : 0.32 } },
+            }}
+            className={`caption-legible ${blockClassName(block.variant)}`}
           >
-            {block.text}
+            {block.text.split("\n").map((line, li) => (
+              <motion.span
+                key={li}
+                className="block"
+                variants={{
+                  hidden: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, filter: "blur(5px)" },
+                  shown: prefersReducedMotion
+                    ? { opacity: 1, transition: { duration: 0.4 } }
+                    : { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: block.variant === "quote" ? 1.3 : 1, ease: "easeOut" } },
+                }}
+              >
+                {line}
+              </motion.span>
+            ))}
           </motion.p>
         ))}
       </div>
