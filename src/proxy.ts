@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_UI_COOKIE_NAME,
@@ -42,6 +43,10 @@ export async function proxy(request: NextRequest) {
     // Next의 404 렌더링(100ms 이상 CPU)까지 가지 않도록 여기서 바로 404를 준다.
     if (API_ROUTES.has(pathname)) return NextResponse.next();
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+  }
+
+  if (isEndingVideoPath(pathname)) {
+    return serveEndingVideo(request);
   }
 
   // Cloudflare 배포에서는 실제로 존재하는 정적 파일(이미지/영상/음악/JS/CSS/폰트 등)을
@@ -111,6 +116,61 @@ const API_ROUTES: ReadonlySet<string> = new Set(["/api/soop-thumbnail"]);
 
 function hasFileExtension(pathname: string): boolean {
   return pathname.slice(pathname.lastIndexOf("/") + 1).includes(".");
+}
+
+/**
+ * 엔딩 영상(public/video/surprise-ending*.mp4)은 정식 공개 전까지 서명된 미리보기 쿠키가 있는
+ * 요청에만 내보낸다. wrangler.jsonc의 assets.run_worker_first에 같은 경로를 넣어 두어서, 정적
+ * 파일이 Worker보다 먼저 응답하지 않고 항상 여기를 거친다.
+ * - 권한 없음(사전 공개 + 유효한 서명 쿠키 없음): GET/HEAD/Range 모두 404. 공유 캐시에 남지 않게 no-store.
+ * - 권한 있음: Workers Static Assets(env.ASSETS)에서 그대로 읽어 Range(206)·HEAD·ETag를 유지한다.
+ *   사전 공개 기간에는 인증된 응답이 공유 캐시로 새지 않도록 private + Vary: Cookie로 바꾼다.
+ * - 정식 공개 모드: 인증 없이 기존 정적 응답 그대로.
+ * next dev에서는 ASSETS가 없으므로 인증 검사만 하고 public/ 파일 제공은 Next에 맡긴다.
+ */
+const ENDING_VIDEO_PREFIX = "/video/surprise-ending";
+
+function isEndingVideoPath(pathname: string): boolean {
+  return pathname.startsWith(ENDING_VIDEO_PREFIX);
+}
+
+async function serveEndingVideo(request: NextRequest): Promise<Response> {
+  const isPublic = getBaseSiteMode() === "public";
+  const authorized =
+    isPublic || (await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value));
+
+  if (!authorized || (request.method !== "GET" && request.method !== "HEAD")) {
+    return new NextResponse(null, {
+      status: 404,
+      headers: { "Cache-Control": "private, no-store", Vary: "Cookie" },
+    });
+  }
+
+  if (process.env.NODE_ENV !== "production") return NextResponse.next();
+
+  const { env } = await getCloudflareContext({ async: true });
+  const assets = (env as { ASSETS?: { fetch: typeof fetch } }).ASSETS;
+  if (!assets) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+
+  const headers = new Headers();
+  for (const name of ["range", "if-none-match", "if-modified-since", "if-range"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const assetResponse = await assets.fetch(new URL(request.nextUrl.pathname, "https://assets.local"), {
+    method: request.method,
+    headers,
+  });
+
+  const responseHeaders = new Headers(assetResponse.headers);
+  if (!isPublic) {
+    responseHeaders.set("Cache-Control", "private, max-age=0, must-revalidate");
+    responseHeaders.set("Vary", "Cookie");
+  }
+  return new Response(request.method === "HEAD" ? null : assetResponse.body, {
+    status: assetResponse.status,
+    headers: responseHeaders,
+  });
 }
 
 function rewriteToMode(request: NextRequest, mode: SiteMode) {
