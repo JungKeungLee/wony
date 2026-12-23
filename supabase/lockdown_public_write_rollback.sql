@@ -1,5 +1,6 @@
--- WONY 팬사이트 · [롤백] lockdown_public_write.sql 이전 상태로 되돌린다(저장소 SQL 기준 원래 정책).
--- 대시보드에서 따로 만든 정책이 있었다면 lockdown_0_backup_current.sql 결과를 보고 함께 복원한다.
+-- WONY 팬사이트 · [롤백 - 예비용] 저장소 SQL 기준 원래 정책으로 되돌린다.
+-- ★ 우선 lockdown_0_backup_current.sql (H)로 적용 직전 운영 상태에서 생성한 롤백 SQL을 쓴다(운영 스키마가
+--   저장소 SQL과 다를 수 있어 그쪽이 정확하다). 이 파일은 (H) 결과를 잃어버렸을 때만 쓴다.
 -- TRUNCATE/REFERENCES/TRIGGER는 백업 결과에 있었던 경우에만 다시 부여한다(앱은 쓰지 않음).
 
 begin;

@@ -41,6 +41,13 @@ drop policy if exists "archive_images_storage_delete" on storage.objects;
 drop policy if exists "timeline_images_storage_update" on storage.objects;
 drop policy if exists "timeline_images_storage_delete" on storage.objects;
 
+-- 4. 삭제(soft delete)된 아카이브 기록은 공개 API로도 읽히지 않게 한다(사이트는 원래 deleted_at is null만 읽는다).
+drop policy if exists "archive_entries_select_all" on public.archive_entries;
+create policy "archive_entries_select_all"
+  on public.archive_entries
+  for select
+  using (deleted_at is null);
+
 commit;
 
 -- [확인] 실행 후 아래 두 쿼리가 모두 0행이어야 한다(읽기 전용).
