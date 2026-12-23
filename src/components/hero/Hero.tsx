@@ -55,7 +55,7 @@ export default function Hero() {
   }, [intro, prefersReducedMotion]);
 
   return (
-    <section className="relative isolate flex h-svh flex-col items-center justify-center overflow-hidden bg-bg px-6 text-center">
+    <section className="relative isolate flex h-svh flex-col items-center justify-center overflow-hidden px-6 text-center">
       {intro === "play" && <MainStarIntro onDone={() => setIntro("finished")} />}
       {/* 첫 방문 연출 중에는 홈 조각이 날아와 다이아 자리에서 반짝이므로, 다이아 자체의 반짝임은 생략한다. */}
       <HiddenStar
@@ -63,7 +63,9 @@ export default function Hero() {
         sparkleDelay={intro === "skip" ? TITLE_REVEAL_DURATION : undefined}
         className="absolute right-5 top-20 sm:right-8 sm:top-24"
       />
-      <div className="absolute inset-0 -z-10">
+      {/* 배경 사진과 마감 레이어를 한 묶음으로 두고 아래쪽을 마스크로 서서히 지운다 - 사진이 다음 장의
+          별빛 배경으로 경계선 없이 이어진다. 마감은 가장자리 비네팅과 아주 옅은 필름 그레인(정지 이미지). */}
+      <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,#000_0%,#000_76%,transparent_100%)]">
         {HERO_BACKGROUND_IMAGE ? (
           <Image
             src={HERO_BACKGROUND_IMAGE}
@@ -76,20 +78,25 @@ export default function Hero() {
         ) : (
           <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_35%,rgba(255,217,226,0.08),transparent_55%),linear-gradient(180deg,#080b16_0%,#111627_60%,#080b16_100%)]" />
         )}
+        <div className="absolute inset-0 bg-gradient-to-b from-bg/35 via-bg/8 to-bg/40" />
+        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_75%_70%_at_50%_45%,transparent_55%,rgba(4,5,12,0.5)_100%)]" />
+        <div aria-hidden className="absolute inset-0 bg-[url('/textures/film-grain.png')] bg-[length:160px_160px] opacity-60" />
       </div>
 
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-bg/35 via-bg/8 to-bg/40" />
-
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 14, filter: "blur(8px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        transition={{ duration: TITLE_REVEAL_DURATION, ease: "easeOut" }}
-        className="hero-reveal relative flex flex-col items-center gap-5"
-      >
-        <h1 ref={titleRef} className="font-display text-6xl tracking-[0.1em] text-text sm:text-8xl md:text-9xl">WONY</h1>
-        <p className="font-display text-xs tracking-[0.4em] text-text-soft sm:text-sm">OUR MEMORIES OF 2026</p>
-        <p className="font-serif-kr mt-4 text-lg text-text sm:text-xl">올해도 함께해줘서 고마워</p>
-      </motion.div>
+      <div className="relative flex flex-col items-center gap-5">
+        {/* 별은 제목 묶음(흐림 필터로 등장) 바깥에 둔다 - 안에 두면 필터 영역 전체를 다시 그리느라 첫 화면에서 한 번 크게 멈칫한다. */}
+        <CenterStar show={intro === "skip" || intro === "finished"} delay={intro === "skip" ? TITLE_REVEAL_DURATION : 0.2} reducedMotion={prefersReducedMotion} />
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 14, filter: "blur(8px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: TITLE_REVEAL_DURATION, ease: "easeOut" }}
+          className="hero-reveal relative flex flex-col items-center gap-5"
+        >
+          <h1 ref={titleRef} className="font-display text-6xl tracking-[0.1em] text-text sm:text-8xl md:text-9xl">WONY</h1>
+          <p className="font-display text-xs tracking-[0.4em] text-text-soft sm:text-sm">OUR MEMORIES OF 2026</p>
+          <p className="font-serif-kr mt-4 text-lg text-text sm:text-xl">올해도 함께해줘서 고마워</p>
+        </motion.div>
+      </div>
 
       <motion.div
         initial={prefersReducedMotion ? false : { opacity: 0 }}
@@ -108,5 +115,37 @@ export default function Hero() {
         </motion.span>
       </motion.div>
     </section>
+  );
+}
+
+/**
+ * 제목 위의 작은 네 갈래 별 - 첫 방문 별 인트로가 끝나면(또는 이미 봤다면 제목이 선명해진 직후) 한 번 밝아진 뒤
+ * 그대로 머문다. 수집용 별(7조각)과 헷갈리지 않게 사이트 곳곳의 ✦ 모양을 쓰고, 상시 반짝임은 두지 않는다.
+ */
+function CenterStar({ show, delay, reducedMotion }: { show: boolean; delay: number; reducedMotion: boolean }) {
+  return (
+    <span aria-hidden className="relative -mb-1 block h-7 w-7 sm:h-8 sm:w-8">
+      {show && (
+        // 한 번만 밝아지며 커졌다가 제자리에 머문다.
+        <motion.span
+          initial={reducedMotion ? false : { opacity: 0, scale: 0.5, rotate: -20 }}
+          animate={{ opacity: 1, scale: [0.5, 1.12, 1], rotate: 0 }}
+          transition={{ duration: 1.2, delay, ease: [0.22, 1, 0.36, 1], times: [0, 0.55, 1] }}
+          className="absolute inset-0"
+        >
+          {/* 별만 그린다 - 둘레에 넓은 빛무리를 따로 두면 첫 화면을 그릴 때 한 번 크게 멈칫해서(측정), 빛은 별 안쪽 그라데이션으로만 낸다. */}
+          <svg viewBox="0 0 32 32" className="absolute inset-0 h-full w-full">
+            <defs>
+              <radialGradient id="hero-center-star" cx="16" cy="16" r="16" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor="#fffaf0" />
+                <stop offset="0.5" stopColor="#ffe6a7" />
+                <stop offset="1" stopColor="#e9c27a" />
+              </radialGradient>
+            </defs>
+            <path d="M16 0 C17 10 22 15 32 16 C22 17 17 22 16 32 C15 22 10 17 0 16 C10 15 15 10 16 0 Z" fill="url(#hero-center-star)" />
+          </svg>
+        </motion.span>
+      )}
+    </span>
   );
 }

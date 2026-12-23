@@ -1,4 +1,4 @@
-// 편지지 종이결 PNG 2장을 만든다(외부 라이브러리 없이 node:zlib만 사용). 같은 시드로 항상 같은 그림이 나온다.
+// 편지지 종이결 PNG 2장과 메인 화면 필름 그레인 PNG 1장을 만든다(외부 라이브러리 없이 node:zlib만 사용). 같은 시드로 항상 같은 그림이 나온다.
 // node scripts/gen-paper-textures.mjs  ->  public/textures/paper-grain.png, paper-mottle.png
 import fs from "node:fs";
 import zlib from "node:zlib";
@@ -51,5 +51,11 @@ const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     const i = (y * w + x) * 4; buf[i] = 140; buf[i + 1] = 110; buf[i + 2] = 64; buf[i + 3] = Math.round(Math.max(0, v - 0.35) * 44);
   }
   fs.writeFileSync("public/textures/paper-mottle.png", png(w, h, buf));
+}
+// 3) 필름 그레인: 160px 타일, 흰 점과 검은 점이 아주 옅게 섞인 무채색 결(메인 첫 화면 사진 위).
+{
+  const w = 160, h = 160, buf = Buffer.alloc(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const r = rand(); const light = r > 0.5; const a = Math.pow(Math.abs(r - 0.5) * 2, 1.8) * 26; const c = light ? 255 : 0; buf[i * 4] = c; buf[i * 4 + 1] = c; buf[i * 4 + 2] = c; buf[i * 4 + 3] = Math.round(a); }
+  fs.writeFileSync("public/textures/film-grain.png", png(w, h, buf));
 }
 console.log("ok", fs.statSync("public/textures/paper-grain.png").size, fs.statSync("public/textures/paper-mottle.png").size);
