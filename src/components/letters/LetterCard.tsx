@@ -79,18 +79,17 @@ export default function LetterCard({ letter, delay = 0, isActive, onOpen, animat
       {/* 기울기는 안쪽에만 준다 - 바깥 버튼은 상세 화면과 shared layout으로 자리를 주고받는다. */}
       <span
         style={{ "--tilt": `${tilt}deg` } as CSSProperties}
-        className="letter-envelope-art relative block overflow-hidden rounded-[3px] px-3 pb-4 pt-[88px] shadow-[0_8px_16px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.4)] transition-[rotate,box-shadow] duration-500 ease-out [rotate:var(--tilt)] group-hover:shadow-[0_14px_26px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.4)] group-hover:[rotate:0deg] motion-reduce:[rotate:0deg] sm:px-5 sm:pb-5 sm:pt-[110px]"
+        className="letter-envelope-art relative block rounded-[3px] px-3 pb-4 pt-[88px] shadow-[0_8px_16px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.4)] transition-[rotate,box-shadow] duration-500 ease-out [rotate:var(--tilt)] group-hover:shadow-[0_14px_26px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.4)] group-hover:[rotate:0deg] motion-reduce:[rotate:0deg] sm:px-5 sm:pb-5 sm:pt-[110px]"
       >
         {/* 덮개·접힘선은 .letter-envelope-art 배경 그림 한 장으로 그린다(globals.css). */}
-        {/* 밀랍 봉인 - hover 때만 빛이 한 번 스친다(transition, 상시 애니메이션 없음). */}
+        {/* 밀랍 봉인 - 안쪽 테두리는 outline, hover 때 한 번 스치는 빛은 배경 위치 transition으로 봉인 한 요소 안에서 그린다.
+            (자식 요소·이동 변환·잘라내기를 두지 않아야 개봉 연출에서 편지 24장이 함께 움직일 때 레이어 정리 비용이 작다.) */}
         <span
           aria-hidden
-          className="absolute left-1/2 top-[60px] flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full shadow-[0_3px_7px_rgba(60,10,15,0.45),inset_0_-2px_4px_rgba(0,0,0,0.3)] sm:top-[76px] sm:h-10 sm:w-10"
-          style={{ background: sealTone }}
+          className="letter-seal absolute left-[calc(50%-16px)] top-[44px] flex h-8 w-8 items-center justify-center rounded-full font-display text-[11px] text-[#f6dcc6]/90 sm:left-[calc(50%-20px)] sm:top-[56px] sm:h-10 sm:w-10 sm:text-[13px]"
+          style={{ "--seal": sealTone } as CSSProperties}
         >
-          <span className="absolute inset-[4px] rounded-full border border-[#f3c8b0]/35" />
-          <span className="font-display text-[11px] text-[#f6dcc6]/90 sm:text-[13px]">W</span>
-          <span className="absolute inset-0 -translate-x-full opacity-0 bg-[linear-gradient(115deg,transparent_30%,rgba(255,240,225,0.45)_50%,transparent_70%)] transition-[translate,opacity] duration-700 ease-out group-hover:translate-x-full group-hover:opacity-100 motion-reduce:hidden" />
+          W
         </span>
 
         <span className="relative block font-serif-kr break-all text-[13px] leading-snug text-[#5a4530] sm:text-[15px]">

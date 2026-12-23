@@ -92,9 +92,22 @@ export default function Hero() {
           transition={{ duration: TITLE_REVEAL_DURATION, ease: "easeOut" }}
           className="hero-reveal relative flex flex-col items-center gap-5"
         >
-          <h1 ref={titleRef} className="font-display text-6xl tracking-[0.1em] text-text sm:text-8xl md:text-9xl">WONY</h1>
-          <p className="font-display text-xs tracking-[0.4em] text-text-soft sm:text-sm">OUR MEMORIES OF 2026</p>
-          <p className="font-serif-kr mt-4 text-lg text-text sm:text-xl">올해도 함께해줘서 고마워</p>
+          {/* 마지막 글자 뒤 자간만큼 안쪽으로 당겨 가운데를 맞추고, 밝은 하늘 위에서도 또렷하게 옅은 그림자를 둔다.
+              (자간이 모이는 등장 효과는 매 프레임 레이아웃을 다시 계산해 모바일 첫 화면 비용이 커서 넣지 않았다.) */}
+          <h1
+            ref={titleRef}
+            className="font-display -mr-[0.1em] text-6xl tracking-[0.1em] text-text [text-shadow:0_2px_24px_rgba(4,5,12,0.45)] sm:text-8xl md:text-9xl"
+          >
+            WONY
+          </h1>
+          <p className="flex items-center gap-3 font-display text-xs text-text-soft sm:gap-4 sm:text-sm">
+            <span aria-hidden className="h-px w-7 bg-gradient-to-r from-transparent to-star/45 sm:w-12" />
+            <span className="-mr-[0.4em] tracking-[0.4em]">OUR MEMORIES OF 2026</span>
+            <span aria-hidden className="h-px w-7 bg-gradient-to-l from-transparent to-star/45 sm:w-12" />
+          </p>
+          <p className="font-serif-kr mt-4 text-lg tracking-[0.02em] text-text [text-shadow:0_0_18px_rgba(255,214,160,0.22),0_1px_8px_rgba(4,5,12,0.5)] sm:text-xl">
+            올해도 함께해줘서 고마워
+          </p>
         </motion.div>
       </div>
 

@@ -423,11 +423,11 @@ export default function LetterModal({
                     animate="animate"
                     exit="exit"
                     style={{ transformOrigin: "top" }}
-                    className="relative overflow-hidden rounded-[2px] bg-[#fbf6ec] shadow-[0_-6px_16px_rgba(60,40,15,0.18)]"
+                    className="relative rounded-[2px] bg-[#fbf6ec] shadow-[0_-6px_16px_rgba(60,40,15,0.18)]"
                   >
-                    {/* 종이결과 가장자리 그늘은 스크롤되지 않는 뒤판에 둔다 - 스크롤 영역 자체에 두면
-                        처음 스크롤할 때 그 영역 전체를 다시 그리느라 한 번 크게 멈칫한다. */}
-                    <div aria-hidden className="paper-grain pointer-events-none absolute inset-0 shadow-[inset_0_0_42px_rgba(150,115,60,0.10)]" />
+                    {/* 종이결과 가장자리 그늘은 스크롤되지 않는 뒤판에 둔다. 둥근 모서리도 잘라내기(overflow-hidden)
+                        대신 각 판에 직접 준다 - 스크롤 영역을 둥글게 잘라내면 처음 스크롤할 때 한 번 크게 멈칫한다(측정). */}
+                    <div aria-hidden className="paper-grain pointer-events-none absolute inset-0 rounded-[2px] shadow-[inset_0_0_42px_rgba(150,115,60,0.10)]" />
                     <div
                       ref={paperRef}
                       className="letter-paper-scroll relative max-h-[min(75vh,calc(100svh-11rem))] overflow-y-auto px-7 py-9 sm:max-h-[73vh] sm:px-10 sm:py-10"

@@ -71,6 +71,8 @@ export default function HomePrologue() {
         </motion.p>
       </div>
 
+      <Divider />
+
       <ChapterNote lines={["당신은 2026년의", "어떤 순간을 가장 기억하고 있나요?"]} />
 
       <motion.section
@@ -80,15 +82,13 @@ export default function HomePrologue() {
         transition={prefersReducedMotion ? { duration: 0.4 } : { duration: 0.9, ease: "easeOut" }}
         className="mx-auto flex max-w-md break-keep flex-col items-center gap-6 px-6 pb-24 pt-4 text-center sm:pb-28"
       >
-        <span aria-hidden className="text-sm text-star">
-          ✦
-        </span>
-
-        <div className="flex flex-col items-center gap-1">
-          <span className="font-display text-[11px] tracking-[0.4em] text-star">CHAPTER 01</span>
-          <span className="font-display text-2xl tracking-[0.15em] text-text sm:text-3xl">
-            OUR 2026
+        <div className="flex flex-col items-center gap-2">
+          <span className="flex items-center gap-3 font-display text-[11px] text-star">
+            <span aria-hidden className="h-px w-8 bg-gradient-to-r from-transparent to-star/50" />
+            <span className="-mr-[0.4em] tracking-[0.4em]">CHAPTER 01</span>
+            <span aria-hidden className="h-px w-8 bg-gradient-to-l from-transparent to-star/50" />
           </span>
+          <span className="font-display -mr-[0.15em] text-2xl tracking-[0.15em] text-text sm:text-3xl">OUR 2026</span>
         </div>
 
         <p className="font-serif-kr text-base text-text-soft sm:text-lg">
@@ -100,11 +100,25 @@ export default function HomePrologue() {
         <Link
           href={HOME_TO_TIMELINE_HREF}
           onClick={handleClick}
-          className="mt-1 inline-block min-h-11 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+          className="group mt-2 inline-flex min-h-12 items-center gap-3 rounded-full border border-star/35 bg-white/[0.02] px-9 py-3 text-sm tracking-[0.18em] text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[color,border-color,box-shadow,background-color] duration-500 hover:border-star/70 hover:bg-star/[0.05] hover:text-star hover:shadow-[0_0_28px_rgba(255,230,167,0.16),inset_0_1px_0_rgba(255,255,255,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-star/60"
         >
-          [ 2026년의 이야기 시작하기 ✦ ]
+          2026년의 이야기 시작하기
+          <span aria-hidden className="text-xs text-star transition-transform duration-500 group-hover:rotate-90">
+            ✦
+          </span>
         </Link>
       </motion.section>
     </>
+  );
+}
+
+/** 문단 사이의 가는 구분선 - 양쪽으로 사라지는 금빛 선과 가운데 작은 별. */
+function Divider() {
+  return (
+    <div aria-hidden className="mx-auto flex items-center justify-center gap-3 py-2 text-[9px] text-star/70">
+      <span className="h-px w-12 bg-gradient-to-r from-transparent to-star/35" />
+      ✦
+      <span className="h-px w-12 bg-gradient-to-l from-transparent to-star/35" />
+    </div>
   );
 }

@@ -180,3 +180,15 @@ html[data-stage][data-cursor-idle] {
 @media (min-width: 640px) {
   .letter-envelope-art { background-size: 100% 78px, 100% 100%, auto, auto; }
 }
+/* 편지 목록 봉투의 밀랍 - 색(--seal) 위에 hover 때만 한 번 스치는 빛을 배경 위치 transition으로 얹는다. */
+.letter-seal {
+  background:
+    linear-gradient(115deg, transparent 35%, rgba(255, 240, 225, 0.42) 50%, transparent 65%) 220% 0 / 250% 100% no-repeat,
+    var(--seal);
+  box-shadow: 0 3px 7px rgba(60, 10, 15, 0.45), inset 0 -2px 4px rgba(0, 0, 0, 0.3);
+  outline: 1px solid rgba(243, 200, 176, 0.35);
+  outline-offset: -5px;
+  transition: background-position 0.7s ease-out;
+}
+.group:hover .letter-seal { background-position: -120% 0, 0 0; }
+@media (prefers-reduced-motion: reduce) { .letter-seal { transition: none; } }
