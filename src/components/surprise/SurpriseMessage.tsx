@@ -91,7 +91,8 @@ export default function SurpriseMessage() {
               hidden: {},
               shown: { transition: { staggerChildren: prefersReducedMotion ? 0 : block.variant === "quote" ? 0.5 : 0.32 } },
             }}
-            className={`caption-legible ${blockClassName(block.variant)}`}
+            // break-keep: 좁은 화면에서 한글 단어 중간("아니었습 / 니다")이 아니라 띄어쓰기에서만 줄을 바꾼다.
+            className={`caption-legible break-keep ${blockClassName(block.variant)}`}
           >
             {block.text.split("\n").map((line, li) => (
               <motion.span
