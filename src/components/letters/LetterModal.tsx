@@ -348,7 +348,7 @@ export default function LetterModal({
             transition={{ duration: 0.3 }}
             onMouseDown={handleBackdropMouseDown}
             onClick={handleBackdropClick}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 pb-20 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_42%,rgba(18,13,10,0.62)_0%,rgba(6,7,14,0.84)_62%,rgba(3,4,9,0.93)_100%)] p-4 pb-20"
           >
             {/* 봉투 전체 - LetterCard와 같은 layoutId를 공유해, 카드가 있던 자리에서
                 화면 중앙까지 자연스럽게 이어지는 shared layout 애니메이션을 만든다. */}
@@ -359,7 +359,7 @@ export default function LetterModal({
               style={{ perspective: 800 }}
               className="relative w-[92vw] max-w-md sm:max-w-lg"
             >
-              <div className="relative overflow-hidden rounded-sm border border-[#cbb383]/60 bg-[#efe1c3] shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
+              <div className="relative overflow-hidden rounded-[3px] bg-[linear-gradient(172deg,#d9c497_0%,#cdb583_100%)] shadow-[0_30px_80px_rgba(0,0,0,0.62),0_0_0_1px_rgba(120,92,50,0.35)]">
                 {/* 봉투 flap - transformOrigin: top, subtle rotateX */}
                 <motion.div
                   aria-hidden
@@ -367,9 +367,11 @@ export default function LetterModal({
                   initial="initial"
                   animate="animate"
                   exit="exit"
-                  style={{ transformOrigin: "top center" }}
-                  className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[64px] border-b border-[#c7ad79]/70 bg-gradient-to-b from-[#e8d7ac] to-[#dcc696] sm:h-[78px]"
+                  className="paper-grain pointer-events-none absolute inset-x-0 top-0 z-10 h-[120px] bg-[#e6d8b6] sm:h-[150px]"
+                  style={{ transformOrigin: "top center", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }}
                 />
+                {/* 덮개 아래 봉투 안쪽 그늘 - 편지지가 봉투 속에서 올라온 느낌. */}
+                <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[64px] bg-[linear-gradient(180deg,rgba(60,40,15,0.08)_0%,rgba(60,40,15,0.3)_100%)] sm:h-[78px]" />
 
                 {/* 열리는 순간 잠깐 반짝이는 작은 별빛 1~2개 - 무거운 파티클 없이 살짝만. */}
                 <AnimatePresence>
@@ -407,7 +409,7 @@ export default function LetterModal({
                   type="button"
                   onClick={closeModal}
                   aria-label="닫기"
-                  className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center text-xl text-[#6b5a3f] transition-colors hover:text-[#a85a6b]"
+                  className="absolute right-2 top-2 z-30 flex h-11 w-11 items-center justify-center text-lg text-[#6b5536] transition-colors hover:text-[#9c4f60]"
                 >
                   ✕
                 </button>
@@ -416,14 +418,20 @@ export default function LetterModal({
                   {/* 편지지 - 봉투 안에서 밀려 올라오며 펼쳐지는 느낌(translateY + scaleY). 긴
                       편지는 이 영역만 내부 스크롤된다. */}
                   <motion.div
-                    ref={paperRef}
                     variants={paperVariants}
                     initial="initial"
                     animate="animate"
                     exit="exit"
                     style={{ transformOrigin: "top" }}
-                    className="max-h-[min(75vh,calc(100svh-11rem))] overflow-y-auto rounded-[2px] border border-[#e2d3ab] bg-[#faf4e6] px-6 py-8 shadow-[inset_0_6px_14px_rgba(0,0,0,0.06)] sm:max-h-[73vh] sm:px-9 sm:py-9"
+                    className="relative overflow-hidden rounded-[2px] bg-[#fbf6ec] shadow-[0_-6px_16px_rgba(60,40,15,0.18)]"
                   >
+                    {/* 종이결과 가장자리 그늘은 스크롤되지 않는 뒤판에 둔다 - 스크롤 영역 자체에 두면
+                        처음 스크롤할 때 그 영역 전체를 다시 그리느라 한 번 크게 멈칫한다. */}
+                    <div aria-hidden className="paper-grain pointer-events-none absolute inset-0 shadow-[inset_0_0_42px_rgba(150,115,60,0.10)]" />
+                    <div
+                      ref={paperRef}
+                      className="letter-paper-scroll relative max-h-[min(75vh,calc(100svh-11rem))] overflow-y-auto px-7 py-9 sm:max-h-[73vh] sm:px-10 sm:py-10"
+                    >
                     <motion.div variants={contentVariants} initial="initial" animate="animate" exit="exit">
                       {isEditing ? (
                         <form onSubmit={handleSave} noValidate className="flex flex-col gap-6">
@@ -543,23 +551,35 @@ export default function LetterModal({
                           <motion.div
                             key={letter.id}
                             initial={
-                              navDirection === 0 || prefersReducedMotion ? false : { opacity: 0, x: navDirection * 28 }
+                              navDirection === 0 || prefersReducedMotion
+                                ? false
+                                : { opacity: 0, x: navDirection * 22, rotate: navDirection * 0.35 }
                             }
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: 0.28, ease: "easeOut" }}
+                            animate={{ opacity: 1, x: 0, rotate: 0 }}
+                            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
                           >
-                            <p className="font-display text-sm tracking-[0.2em] text-[#a67c2e]">Dear. WONY</p>
+                            <p className="font-display text-[15px] tracking-[0.18em] text-[#8c6b3c]">Dear. WONY</p>
+                            <span aria-hidden className="mt-3 block h-px w-10 bg-[#c4ab80]" />
 
-                            <p className="font-serif-kr mt-6 whitespace-pre-wrap text-base leading-relaxed text-[#3e2f1f] sm:text-lg">
+                            {/* 한글은 단어 단위로 줄바꿈(break-keep)하되, 띄어쓰기 없이 아주 긴 글자열은 칸 안에서 끊는다. */}
+                            <p className="font-serif-kr mt-7 whitespace-pre-wrap break-keep text-[16px] leading-[1.95] text-[#36281a] [overflow-wrap:anywhere] sm:text-[17px]">
                               {letter.content}
                             </p>
 
-                            <p className="font-serif-kr mt-6 whitespace-pre-wrap text-base italic leading-relaxed text-[#a85a6b]">
+                            <span aria-hidden className="my-8 flex items-center justify-center gap-3 text-[10px] text-[#b39668]">
+                              <span className="h-px w-10 bg-current opacity-60" />✦<span className="h-px w-10 bg-current opacity-60" />
+                            </span>
+
+                            <p className="font-serif-kr whitespace-pre-wrap break-keep text-[16px] italic leading-[1.9] text-[#94485a] [overflow-wrap:anywhere]">
                               {letter.message_2027}
                             </p>
 
-                            <p className="font-serif-kr mt-8 text-right text-sm text-[#8a7455]">
-                              From. {from}
+                            <p className="font-serif-kr mt-9 flex items-center justify-end gap-2 text-right text-[15px] text-[#6a5335] [overflow-wrap:anywhere]">
+                              <span
+                                aria-hidden
+                                className="inline-block h-3 w-3 shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#cf6170,#8f283a_60%,#5c1222)] shadow-[0_1px_2px_rgba(60,10,15,0.4)]"
+                              />
+                              <span>From. {from}</span>
                             </p>
 
                             {deleteError && (
@@ -591,6 +611,7 @@ export default function LetterModal({
                         )
                       )}
                     </motion.div>
+                    </div>
                   </motion.div>
                 </div>
               </div>
@@ -602,11 +623,11 @@ export default function LetterModal({
                     onClick={goPrev}
                     disabled={!onPrev}
                     aria-label="이전 편지"
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-bg/70 text-xl backdrop-blur-sm transition-colors hover:border-pink hover:text-pink disabled:cursor-default disabled:opacity-30 disabled:hover:border-white/25 disabled:hover:text-text"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-[#e9dcbc]/25 bg-[#0b0e1a]/85 text-xl text-[#efe4cb] transition-colors hover:border-[#e9dcbc]/60 hover:text-white disabled:cursor-default disabled:opacity-30 disabled:hover:border-[#e9dcbc]/25 disabled:hover:text-[#efe4cb]"
                   >
                     ‹
                   </button>
-                  <span aria-live="polite" className="min-w-14 text-center text-xs tracking-[0.2em] text-text-soft">
+                  <span aria-live="polite" className="min-w-14 text-center text-xs tracking-[0.2em] text-[#d8ccb2]/80">
                     {position.index + 1} / {position.total}
                   </span>
                   <button
@@ -614,7 +635,7 @@ export default function LetterModal({
                     onClick={goNext}
                     disabled={!onNext}
                     aria-label="다음 편지"
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-bg/70 text-xl backdrop-blur-sm transition-colors hover:border-pink hover:text-pink disabled:cursor-default disabled:opacity-30 disabled:hover:border-white/25 disabled:hover:text-text"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-[#e9dcbc]/25 bg-[#0b0e1a]/85 text-xl text-[#efe4cb] transition-colors hover:border-[#e9dcbc]/60 hover:text-white disabled:cursor-default disabled:opacity-30 disabled:hover:border-[#e9dcbc]/25 disabled:hover:text-[#efe4cb]"
                   >
                     ›
                   </button>

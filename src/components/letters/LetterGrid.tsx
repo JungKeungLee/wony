@@ -153,7 +153,7 @@ export default function LetterGrid() {
 
         {phase !== "sealed" && (
           <div
-            className={`mx-auto grid w-full max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 ${
+            className={`mx-auto grid w-full max-w-5xl grid-cols-2 gap-x-4 gap-y-5 sm:gap-x-6 sm:gap-y-7 lg:grid-cols-4 ${
               isOpening ? "pointer-events-none" : ""
             }`}
           >

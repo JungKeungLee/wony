@@ -34,6 +34,8 @@ export default function Navigation({ revealDelay = 0 }: NavigationProps) {
       transition={{ duration: 0.9, delay: revealDelay, ease: "easeOut" }}
       className="fixed inset-x-0 top-0 z-40 bg-bg/70 backdrop-blur-md"
     >
+      {/* 메뉴 띠 아래를 부드럽게 이어, 배경 빛 위에 띠의 아래 경계선이 딱 끊겨 보이지 않게 한다. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-full h-12 bg-gradient-to-b from-bg/55 to-transparent" />
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
         <Link
           href="/"

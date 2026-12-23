@@ -185,7 +185,8 @@ export default function StarField() {
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(255,230,167,0.08),transparent_60%)]" />
+      {/* 위쪽에서 내려오는 은은한 금빛. 끝을 여러 단계로 천천히 줄여, 경계가 사각형처럼 보이지 않게 한다. */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(255,230,167,0.075)_0%,rgba(255,230,167,0.055)_22%,rgba(255,230,167,0.03)_42%,rgba(255,230,167,0.012)_60%,transparent_76%)]" />
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
     </div>
   );
