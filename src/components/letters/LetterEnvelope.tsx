@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useId, type RefObject } from "react";
 import { motion } from "framer-motion";
 
 export type EnvelopePhase = "sealed" | "opening" | "open";
@@ -31,6 +31,15 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
   return (
     <div className="flex flex-col items-center gap-5">
       <div className="relative aspect-[16/10] w-[min(74vw,300px)] sm:w-[380px]" style={{ perspective: 900 }}>
+        {/* 조명 - 위에서 봉투로 떨어지는 촛불빛 같은 따뜻한 빛과 바닥에 지는 타원 그림자. 둘 다 정지 그라데이션이다. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-[45%] -top-[95%] bottom-[-35%] -z-10 bg-[radial-gradient(ellipse_50%_55%_at_50%_58%,rgba(255,214,160,0.13)_0%,rgba(255,214,160,0.06)_45%,transparent_75%)]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-[-6%] -bottom-[16%] -z-10 h-[22%] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.6)_0%,rgba(0,0,0,0.28)_45%,transparent_72%)]"
+        />
         <motion.div
           className="absolute inset-0"
           animate={
@@ -41,8 +50,8 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
           transition={{ duration: t.shakeDuration, ease: "easeInOut" }}
         >
           {/* 봉투 뒷면과 안쪽 그림자 - 덮개가 열리면 V자 입구로 보인다. */}
-          <div className="absolute inset-0 rounded-md bg-[#d9c28f] shadow-[0_30px_80px_rgba(0,0,0,0.6),0_0_40px_rgba(255,230,167,0.12)]" />
-          <div className="absolute inset-x-[4%] top-[4%] h-[58%] rounded-sm bg-gradient-to-b from-[#6e5330]/55 to-[#a88a55]/20" />
+          <div className="absolute inset-0 rounded-[3px] bg-[#cdb480] shadow-[0_26px_60px_rgba(0,0,0,0.55),0_0_36px_rgba(255,224,170,0.08)]" />
+          <div className="absolute inset-x-[4%] top-[4%] h-[58%] rounded-sm bg-gradient-to-b from-[#5e4528]/60 to-[#a88a55]/20" />
 
           <div ref={mouthRef} aria-hidden className="absolute left-1/2 top-[10%] h-px w-1/2 -translate-x-1/2" />
 
@@ -59,7 +68,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 
           {/* 앞주머니 - 위쪽이 V자로 파인 봉투 앞면. */}
           <div
-            className="absolute inset-0 z-[2] rounded-md bg-gradient-to-b from-[#f3e6c8] to-[#e9d8b2]"
+            className="absolute inset-0 z-[2] rounded-[3px] bg-[linear-gradient(176deg,#efe3c6_0%,#e6d6b2_70%,#dccaa2_100%)]"
             style={{ clipPath: "polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%)" }}
           />
           <div
@@ -72,6 +81,20 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
             }}
           />
 
+          <div
+            aria-hidden
+            className="paper-grain pointer-events-none absolute inset-0 z-[2] rounded-[3px] shadow-[inset_0_0_28px_rgba(110,80,35,0.20)]"
+            style={{ clipPath: "polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%)" }}
+          />
+          {/* 봉인된 동안 덮개 끝 아래에 지는 얇은 그림자 - 덮개가 종이 한 장 두께로 떠 보이게 한다. */}
+          {isSealed && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 z-[3] h-[58%] bg-[#8a6c3c]/30"
+              style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }}
+            />
+          )}
+
           {/* 덮개 - 윗변을 축으로 위로 젖혀진다(살짝 넘어갔다 돌아오는 ease로 힘 있게). */}
           <motion.div
             aria-hidden
@@ -83,8 +106,10 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
                 : { delay: t.flapDelay, duration: t.flapDuration, ease: [0.2, 1.45, 0.4, 1] }
             }
             style={{ transformOrigin: "top center", clipPath: "polygon(0 0, 100% 0, 50% 100%)" }}
-            className="absolute inset-x-0 top-0 z-[3] h-[56%] bg-gradient-to-b from-[#ecdcb3] to-[#d2b880]"
-          />
+            className="absolute inset-x-0 top-0 z-[3] h-[56%] bg-[linear-gradient(180deg,#e9dbb8_0%,#dcc79c_70%,#d2bb8c_100%)]"
+          >
+            <div aria-hidden className="paper-grain absolute inset-0" />
+          </motion.div>
 
           {/* 밀랍 봉인 - 클릭/탭하면 개봉이 시작되고, 개봉 순간 부서지듯 사라진다. */}
           {isSealed && (
@@ -100,9 +125,9 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
               {!reducedMotion && (
                 <motion.span
                   aria-hidden
-                  animate={{ opacity: [0.55, 0, 0.55], scale: [1, 1.35, 1] }}
+                  animate={{ opacity: [0.4, 0, 0.4], scale: [1, 1.28, 1] }}
                   transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                  className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0a3ae]/60"
+                  className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0b0a8]/55"
                 />
               )}
             </motion.button>
@@ -134,13 +159,48 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 }
 
 const SEAL_CLASS =
-  "absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#d65a69,#a12a3c_55%,#6c1424)] shadow-[0_6px_16px_rgba(60,0,10,0.55),inset_0_-3px_6px_rgba(0,0,0,0.35)] sm:h-20 sm:w-20";
+  "absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-20 sm:w-20";
 
+/** 밀랍 가장자리 - 완전한 원 대신 녹아 퍼진 듯 살짝 울퉁불퉁한 윤곽(고정값이라 렌더마다 같다). */
+const SEAL_EDGE = (() => {
+  const pts: string[] = [];
+  const n = 72;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = 45 + 1.8 * Math.sin(a * 5 + 0.7) + 1.1 * Math.sin(a * 9 + 2.1) + 2.4 * Math.max(0, Math.sin(a * 3 - 0.4)) ** 6;
+    pts.push(`${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join(" L")} Z`;
+})();
+
+/** 밀랍 봉인 그림 - 울퉁불퉁한 가장자리, 눌린 안쪽 원, 양각 W, 위쪽 하이라이트. 정지 SVG 한 장이다. */
 function SealFace() {
+  const id = useId().replace(/:/g, "");
   return (
-    <>
-      <span className="absolute inset-[7px] rounded-full border border-[#f3c3a0]/45" />
-      <span className="font-display text-xl text-[#f8dcc0] drop-shadow-[0_1px_0_rgba(0,0,0,0.4)] sm:text-2xl">W</span>
-    </>
+    <svg viewBox="0 0 100 100" aria-hidden className="absolute -inset-[6%] h-[112%] w-[112%] overflow-visible">
+      <defs>
+        <radialGradient id={`wax-${id}`} cx="36%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#d4626f" />
+          <stop offset="0.5" stopColor="#9e2b3d" />
+          <stop offset="1" stopColor="#5e1222" />
+        </radialGradient>
+        <radialGradient id={`press-${id}`} cx="60%" cy="66%" r="70%">
+          <stop offset="0" stopColor="#b33d4f" />
+          <stop offset="1" stopColor="#7a1d2f" />
+        </radialGradient>
+      </defs>
+      <path d={SEAL_EDGE} transform="translate(1.5 3.5)" fill="#2a0508" opacity="0.45" />
+      <path d={SEAL_EDGE} fill={`url(#wax-${id})`} />
+      <circle cx="50" cy="50" r="31" fill={`url(#press-${id})`} />
+      <circle cx="50" cy="50" r="31" fill="none" stroke="#3d0812" strokeOpacity="0.45" strokeWidth="1.6" />
+      <circle cx="50" cy="50.8" r="31.6" fill="none" stroke="#f6c9b8" strokeOpacity="0.32" strokeWidth="0.9" />
+      <text x="50" y="61" textAnchor="middle" className="font-display" fontSize="31" fill="#3d0812" fillOpacity="0.5" transform="translate(0.9 1.1)">
+        W
+      </text>
+      <text x="50" y="61" textAnchor="middle" className="font-display" fontSize="31" fill="#f3cfbd">
+        W
+      </text>
+      <ellipse cx="34" cy="27" rx="15" ry="7" transform="rotate(-32 34 27)" fill="#fff" opacity="0.16" />
+    </svg>
   );
 }
