@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 /** 최초 진입 후 자동 스크롤이 시작되기까지 대기 시간. */
 const START_DELAY_MS = 2500;
 /** 영화 엔딩 크레딧처럼 느린 속도(px/s). */
-const SPEED_PX_PER_SEC = 75;
+const SPEED_PX_PER_SEC = 50;
 /** stopAtRef 요소의 세로 중심이 viewport 세로 중심에서 이 비율(뷰포트 높이 기준)
  * 이내로 들어오면 정지한다. SurpriseEndingVideo의 트리거 조건과 정확히 같은
  * 기준을 써야 하므로 값을 바꾸려면 그쪽의 CENTER_TRIGGER_TOLERANCE_RATIO도 같이 바꾼다. */

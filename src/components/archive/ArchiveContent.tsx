@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { ArchiveItem, ArchiveMonth } from "@/data/archive";
 import type { ArchiveComment, ArchiveEntryInput, ArchiveEntryRow, ArchiveImage } from "@/lib/types";
 import {
@@ -60,6 +61,45 @@ type EntryFormState =
       initialComment: ArchiveComment | null;
     };
 
+/** 진입 즉시 그리는 달 수 - 나머지는 한 프레임에 한 달씩 순서대로 이어 그린다(DeferredMount). */
+const INITIAL_MONTHS = 2;
+
+/** 순서(order)가 낮은 것부터 한 프레임에 하나씩 실행하는 대기열. */
+const mountQueue: { order: number; run: () => void }[] = [];
+let mountPumpScheduled = false;
+function pumpMountQueue() {
+  if (mountPumpScheduled || mountQueue.length === 0) return;
+  mountPumpScheduled = true;
+  // 화면이 한 번 그려진 뒤에(rAF → setTimeout) 다음 하나를 붙인다.
+  requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      mountPumpScheduled = false;
+      mountQueue.sort((a, b) => a.order - b.order);
+      mountQueue.shift()?.run();
+      pumpMountQueue();
+    }, 0);
+  });
+}
+
+/**
+ * 자기 차례가 올 때까지 children을 그리지 않는다. force면 즉시 그린다.
+ * 각 달이 자기 상태만 바꾸므로 한 달이 붙을 때 다른 달은 다시 그려지지 않는다.
+ */
+function DeferredMount({ order, force, children }: { order: number; force: boolean; children: ReactNode }) {
+  const [ready, setReady] = useState(order < INITIAL_MONTHS);
+  useEffect(() => {
+    if (ready || force) return;
+    const entry = { order, run: () => setReady(true) };
+    mountQueue.push(entry);
+    pumpMountQueue();
+    return () => {
+      const index = mountQueue.indexOf(entry);
+      if (index >= 0) mountQueue.splice(index, 1);
+    };
+  }, [ready, force, order]);
+  return ready || force ? <>{children}</> : null;
+}
+
 export default function ArchiveContent() {
   const isAdmin = useIsAdmin();
   const [entries, setEntries] = useState<ArchiveEntryRow[]>([]);
@@ -76,6 +116,14 @@ export default function ArchiveContent() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingRef = useRef<{ archiveId: string; month: number } | null>(null);
+
+  // 성능: 12개월(기록 100여 개, DOM 수천 개)을 한 번에 그리면 모바일에서 진입 직후 0.5초 이상 멈춘다(측정).
+  // 처음 두 달만 바로 그리고 나머지는 한 프레임에 한 달씩 이어 붙인다 - 화면 아래쪽에 붙으므로 보이는
+  // 모양과 최종 결과는 같다. 월 바로가기(#month-N)를 누르거나 그 주소로 들어오면 남은 달을 즉시 모두 그린다.
+  // 각 달은 DeferredMount가 스스로 차례를 기다려 붙는다(부모가 매번 전체를 다시 그리지 않도록).
+  const [mountAllMonths, setMountAllMonths] = useState(
+    () => typeof window !== "undefined" && window.location.hash.startsWith("#month-")
+  );
 
   // ARCHIVE 기본 데이터(날짜/메인주제/서브주제/해시태그)를 archive_entries에서 불러와
   // 1~12월이 항상 존재하는 구조로 묶는다. 데이터가 없는 달도 섹션은 그대로 보여준다.
@@ -107,6 +155,19 @@ export default function ArchiveContent() {
     }
     return map;
   }, [months]);
+
+  useEffect(() => {
+    if (mountAllMonths) return;
+    // 월 바로가기 클릭은 브라우저가 앵커로 이동하기 전에(캡처 단계) 아직 안 붙은 달을 동기적으로 모두 그린다.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href^="#month-"]');
+      if (!link) return;
+      if (document.querySelectorAll('section[id^="month-"]').length >= MONTH_LABELS.length) return;
+      flushSync(() => setMountAllMonths(true));
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [mountAllMonths]);
 
   useEffect(() => {
     let cancelled = false;
@@ -400,7 +461,7 @@ export default function ArchiveContent() {
 
       {entriesStatus === "success" &&
         months.map((monthData, i) => (
-          <Fragment key={monthData.month}>
+          <DeferredMount key={monthData.month} order={i} force={mountAllMonths}>
             <ArchiveMonthSection
               {...monthData}
               isFirst={i === 0}
@@ -419,11 +480,13 @@ export default function ArchiveContent() {
             {i === 5 && (
               <ChapterNote lines={["어떤 기억은", "짧은 한 장면만으로도 다시 떠오릅니다."]} />
             )}
-          </Fragment>
+          </DeferredMount>
         ))}
 
       {entriesStatus === "success" && (
-        <RandomMemoryTeaser memories={allItems} images={images} comments={comments} />
+        <DeferredMount order={MONTH_LABELS.length} force={mountAllMonths}>
+          <RandomMemoryTeaser memories={allItems} images={images} comments={comments} />
+        </DeferredMount>
       )}
 
       <ArchiveImageModal
