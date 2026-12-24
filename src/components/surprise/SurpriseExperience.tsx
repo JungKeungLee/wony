@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import SurpriseOpening from "./SurpriseOpening";
 import SurpriseIntro from "./SurpriseIntro";
@@ -24,6 +24,9 @@ export default function SurpriseExperience() {
   const [stageStarted, setStageStarted] = useState(!stageMode);
   const [introDone, setIntroDone] = useState(false);
   const [montageDone, setMontageDone] = useState(false);
+  /** 무대 모드 2027 메시지 연출이 진행 중인지(자동 스크롤은 그동안 멈춰 있다) / 진행자가 그 연출을 멈췄는지. */
+  const [messageShowActive, setMessageShowActive] = useState(false);
+  const [messageShowHeld, setMessageShowHeld] = useState(false);
   const finalSectionRef = useRef<HTMLElement>(null);
   /** "See you in 2027 ✦" 제목 자체의 ref - 자동 스크롤 정지 조건과 엔딩 영상 트리거
    * 조건 둘 다 이 제목이 viewport 세로 중심에 도달했는지를 기준으로 판단한다. */
@@ -35,6 +38,13 @@ export default function SurpriseExperience() {
   });
 
   const showControl = state === "running" || state === "paused";
+  /** 진행자 멈춤/재개 - 메시지 연출 중에는 연출을, 그 밖에는 자동 스크롤을 멈추고 다시 진행한다. */
+  const toggleHold = useCallback(() => {
+    if (messageShowActive) setMessageShowHeld((h) => !h);
+    else if (state === "running") pause();
+    else resume();
+  }, [messageShowActive, state, pause, resume]);
+  const isHolding = messageShowActive ? messageShowHeld : state !== "running";
 
   // 무대 모드: 스페이스로 자동 스크롤을 멈추거나 다시 진행한다(입력 중이거나 버튼에 포커스가 있으면 그대로 둔다).
   useEffect(() => {
@@ -44,12 +54,11 @@ export default function SurpriseExperience() {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, button, a, [contenteditable]")) return;
       e.preventDefault();
-      if (state === "running") pause();
-      else resume();
+      toggleHold();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [stageMode, showControl, state, pause, resume]);
+  }, [stageMode, showControl, toggleHold]);
 
   // /surprise에 새로 진입할 때는 반드시 맨 처음(Opening/Intro)부터 시작해야 한다.
   // 브라우저나 Next.js router가 이 경로의 이전 스크롤 위치(예: 이전에 마지막
@@ -104,7 +113,20 @@ export default function SurpriseExperience() {
       <SurpriseIntro ready={introDone} />
       <SurpriseMessage />
       <SurpriseMemories />
-      <SurpriseMessageStars />
+      <SurpriseMessageStars
+        stageAutoScrolling={stageMode && state === "running"}
+        held={messageShowHeld}
+        onShowStart={() => {
+          setMessageShowActive(true);
+          setMessageShowHeld(false);
+          pause();
+        }}
+        onShowEnd={() => {
+          setMessageShowActive(false);
+          setMessageShowHeld(false);
+          resume();
+        }}
+      />
       <SurpriseCredits />
       <SurpriseFinal sectionRef={finalSectionRef} titleRef={finalMessageRef} />
       <SurpriseEndingVideo finalMessageRef={finalMessageRef} armed={endingTriggerArmed} />
@@ -113,10 +135,10 @@ export default function SurpriseExperience() {
         <button
           ref={controlRef}
           type="button"
-          onClick={state === "running" ? pause : resume}
+          onClick={toggleHold}
           className="fixed bottom-6 right-6 z-40 border border-white/15 bg-bg/70 px-3 py-1.5 text-[10px] tracking-[0.15em] text-text-soft backdrop-blur-sm transition-colors hover:border-star hover:text-star"
         >
-          {state === "running" ? "Ⅱ PAUSE" : "▶ AUTO SCROLL"}
+          {isHolding ? "▶ AUTO SCROLL" : "Ⅱ PAUSE"}
         </button>
       )}
     </main>
