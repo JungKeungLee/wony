@@ -11,6 +11,7 @@ import {
   ALLOWED_IMAGE_TYPES,
   MAX_IMAGE_BYTES,
 } from "@/lib/imageProcessing";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 
 const MAX_IMAGE_MB = MAX_IMAGE_BYTES / (1024 * 1024);
 
@@ -23,6 +24,8 @@ export default function FanArtForm() {
     "idle" | "submitting" | "success" | "error"
   >("idle");
   const [submitError, setSubmitError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   useEffect(() => {
     return () => {
@@ -60,15 +63,17 @@ export default function FanArtForm() {
       setImageError("팬아트 이미지를 선택해주세요.");
       return;
     }
+    if (!captchaToken) return;
 
     setSubmitState("submitting");
     try {
       const { blob, extension } = await prepareImageForUpload(file);
-      await uploadFanArt({ image: blob, imageExtension: extension });
+      await uploadFanArt({ image: blob, imageExtension: extension }, captchaToken);
       setSubmitState("success");
     } catch (err) {
       setSubmitError(toErrorMessage(err));
       setSubmitState("error");
+      turnstileRef.current?.reset(); // 토큰은 한 번만 쓸 수 있다
     }
   }
 
@@ -159,9 +164,11 @@ export default function FanArtForm() {
         </p>
       )}
 
+      <TurnstileWidget ref={turnstileRef} action="fan-art" onToken={setCaptchaToken} />
+
       <button
         type="submit"
-        disabled={submitState === "submitting" || !isSupabaseConfigured}
+        disabled={submitState === "submitting" || !isSupabaseConfigured || !captchaToken}
         className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink disabled:cursor-not-allowed disabled:opacity-40"
       >
         {submitState === "submitting" ? "전달하는 중..." : "팬아트 보내기"}

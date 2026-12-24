@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { submitLetter, toErrorMessage } from "@/lib/letters";
 import { getMissingSupabaseEnvVars, isSupabaseConfigured } from "@/lib/supabase";
 import { useSiteMode } from "@/context/SiteModeContext";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 
 const MAX_NICKNAME = 30;
 const MAX_CONTENT = 2000;
@@ -29,6 +30,8 @@ export default function LetterForm() {
     "idle" | "submitting" | "success" | "error"
   >("idle");
   const [submitError, setSubmitError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   function validate(): boolean {
     const next: FieldErrors = {};
@@ -55,6 +58,11 @@ export default function LetterForm() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!validate()) return;
+    if (!captchaToken) {
+      setSubmitError("보안 확인을 마친 뒤 다시 눌러주세요.");
+      setSubmitState("error");
+      return;
+    }
 
     setSubmitState("submitting");
     try {
@@ -65,11 +73,12 @@ export default function LetterForm() {
         // 고객 화면은 익명 선택 UI 자체가 없으므로 항상 false로 저장한다(체크박스가
         // 렌더링되지 않아 isAnonymous가 바뀔 수도 없지만, 명시적으로 한 번 더 보장한다).
         is_anonymous: isContributeMode ? false : isAnonymous,
-      });
+      }, captchaToken);
       setSubmitState("success");
     } catch (err) {
       setSubmitError(toErrorMessage(err));
       setSubmitState("error");
+      turnstileRef.current?.reset(); // 토큰은 한 번만 쓸 수 있다
     }
   }
 
@@ -201,9 +210,11 @@ export default function LetterForm() {
         </p>
       )}
 
+      <TurnstileWidget ref={turnstileRef} action="letter" onToken={setCaptchaToken} />
+
       <button
         type="submit"
-        disabled={submitState === "submitting" || !isSupabaseConfigured}
+        disabled={submitState === "submitting" || !isSupabaseConfigured || !captchaToken}
         className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink disabled:cursor-not-allowed disabled:opacity-40"
       >
         {submitState === "submitting" ? "전달하는 중..." : "편지 보내기"}

@@ -24,9 +24,17 @@
 			"service": "woni-fansite"
 		}
 	],
+	// 방문자별 요청 제한(Workers Rate Limiting 바인딩, src/server/rateLimit.ts). 위치별·근사치라
+	// 서버 메모리 제한과 함께 쓴다. 바인딩을 쓸 수 없으면 코드가 메모리 제한만으로 동작한다.
+	"ratelimits": [
+		{ "name": "RL_LOGIN", "namespace_id": "7001", "simple": { "limit": 5, "period": 60 } },
+		{ "name": "RL_ADMIN", "namespace_id": "7002", "simple": { "limit": 60, "period": 60 } },
+		{ "name": "RL_SUBMIT", "namespace_id": "7003", "simple": { "limit": 5, "period": 60 } }
+	],
 	"observability": {
 		"enabled": true
 	}
 	// 이미지 최적화(IMAGES 바인딩)는 사용하지 않는다 - next.config.ts의 images.unoptimized 참고.
-	// FULL_PREVIEW_KEY는 여기에 적지 않는다 - `wrangler secret put` 또는 대시보드 Secret으로만 넣는다.
+	// Secret(FULL_PREVIEW_KEY, ADMIN_KEY, ADMIN_SIGNING_SECRET, TURNSTILE_SECRET_KEY, SUPABASE_SECRET_KEY)은
+	// 여기에 적지 않는다 - `wrangler versions secret put` 또는 대시보드 Secret으로만 넣는다.
 }

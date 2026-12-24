@@ -83,6 +83,13 @@ export const CONTRIBUTE_DEADLINE = {
 export const VIDEO_VOTING_ENABLED =
   getBaseSiteMode() === "contribute" && process.env.NEXT_PUBLIC_VIDEO_VOTING_ENABLED !== "false";
 
+/** 영상 투표 마감(2026-12-30 23:59:59 KST). 이 시각이 지나면 투표 버튼을 숨기고 투표 요청도 보내지 않는다. */
+export const VIDEO_VOTE_DEADLINE_MS = Date.parse("2026-12-30T23:59:59+09:00");
+
+export function isVideoVoteClosed(now: number = Date.now()): boolean {
+  return now > VIDEO_VOTE_DEADLINE_MS;
+}
+
 /**
  * 페이지별 배경음악 경로.
  * - DEFAULT_BGM_SRC: 일반 페이지(HOME/TIMELINE/ARCHIVE/STATISTICS/LETTER/FAN ART/VIDEO)

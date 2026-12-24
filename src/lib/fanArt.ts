@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { SupabaseNotConfiguredError } from "./letters";
 import type { FanArt } from "./types";
+import { callApi } from "./apiClient";
 import fanArtThumbs from "@/data/fanArtThumbs.json";
 
 export const FAN_ART_BUCKET = "fan-art";
@@ -39,46 +40,15 @@ interface UploadFanArtInput {
 }
 
 /**
- * 이미지를 Storage에 업로드한 뒤 fan_arts 테이블에 행을 만든다. 더 이상 nickname/
- * title/message를 입력받지 않으므로 항상 null로 저장한다(테이블의 해당 컬럼은
- * nullable로 바꿔둔 상태여야 한다 - supabase/fan_arts_make_optional.sql 참고).
- * 별도 승인 절차 없이 is_approved = true로 저장해 즉시 공개하며, 문제가 있는 작품은
- * 관리자가 Supabase Dashboard에서 is_approved를 false로 내려 숨긴다.
- * DB insert가 실패하면 방금 올린 이미지를 정리 시도한다(10분 이내 파일만 삭제 가능한 정책과 맞물림).
+ * 팬아트를 등록한다. 서버 API(/api/submit/fan-art)가 Turnstile 확인과 실제 이미지 형식·크기 검사를 한 뒤
+ * Storage 업로드와 fan_arts 저장을 함께 처리한다(저장 실패 시 서버가 파일을 정리). 즉시 공개되며,
+ * 문제가 있는 작품은 관리자가 Supabase Dashboard에서 is_approved를 false로 내려 숨긴다.
  */
-export async function uploadFanArt(input: UploadFanArtInput): Promise<void> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${input.imageExtension}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(FAN_ART_BUCKET)
-    .upload(path, input.image, {
-      contentType: input.image.type || `image/${input.imageExtension}`,
-      upsert: false,
-    });
-  if (uploadError) throw uploadError;
-
-  const { error: insertError } = await supabase.from("fan_arts").insert([
-    {
-      nickname: null,
-      title: null,
-      message: null,
-      image_path: path,
-      is_approved: true,
-    },
-  ]);
-
-  if (insertError) {
-    await supabase.storage
-      .from(FAN_ART_BUCKET)
-      .remove([path])
-      .catch(() => {
-        // 정리 실패는 조용히 무시한다. DB row가 없어 어디에도 노출되지 않으며,
-        // 10분이 지나면 관리자가 Dashboard에서 정리할 수 있다.
-      });
-    throw insertError;
-  }
+export async function uploadFanArt(input: UploadFanArtInput, turnstileToken: string): Promise<void> {
+  const form = new FormData();
+  form.set("image", input.image, `fan-art.${input.imageExtension}`);
+  form.set("token", turnstileToken);
+  await callApi("/api/submit/fan-art", form);
 }
 
 /**

@@ -9,9 +9,9 @@ import { getMissingSupabaseEnvVars, isSupabaseConfigured } from "@/lib/supabase"
 import { getPlatformLabel, parseVideoUrl } from "@/lib/videoPlatform";
 import { VIDEO_CATEGORIES, getCategoryLabel } from "@/lib/videoCategory";
 import { validateImageFile, prepareThumbnailForUpload } from "@/lib/imageProcessing";
-import { uploadVideoThumbnail } from "@/lib/videoThumbnails";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/security/TurnstileWidget";
 import { VIDEO_VOTING_ENABLED } from "@/lib/constants";
-import type { VideoCategory, VideoPlatform } from "@/lib/types";
+import type { VideoCategory } from "@/lib/types";
 
 const MAX_TITLE = 100;
 
@@ -35,6 +35,8 @@ export default function VideoForm() {
   >("idle");
   const [submitError, setSubmitError] = useState("");
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const parsed = url.trim() ? parseVideoUrl(url) : null;
   const urlRecognitionMessage = !url.trim()
@@ -88,32 +90,13 @@ export default function VideoForm() {
   }
 
   /**
-   * 대표 썸네일 경로를 정한다. 사용자가 직접 이미지를 골랐으면 그걸 그대로
-   * 업로드해서 쓰고, SOOP인데 직접 고른 이미지가 없으면 서버에서 og:image 자동
-   * 추출을 시도한다(YouTube는 이미 hqdefault.jpg로 충분해 시도하지 않는다).
-   * 어느 쪽이든 실패해도 조용히 null을 반환해 영상 등록 자체는 막지 않는다.
+   * 직접 고른 대표 이미지를 업로드용으로 줄인다. 실패하면 null(영상 등록은 막지 않음).
+   * 직접 고른 이미지가 없으면 SOOP은 서버가 대표 이미지를 가져오고, YouTube는 기본 썸네일을 쓴다.
    */
-  async function resolveThumbnailPath(platform: VideoPlatform, videoId: string): Promise<string | null> {
-    if (thumbnailFile) {
-      try {
-        const blob = await prepareThumbnailForUpload(thumbnailFile);
-        return await uploadVideoThumbnail(blob);
-      } catch {
-        return null;
-      }
-    }
-
-    if (platform !== "soop") return null;
-
+  async function prepareThumbnail(): Promise<Blob | null> {
+    if (!thumbnailFile) return null;
     try {
-      const res = await fetch("/api/soop-thumbnail", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoId }),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { thumbnailPath: string | null };
-      return data.thumbnailPath;
+      return await prepareThumbnailForUpload(thumbnailFile);
     } catch {
       return null;
     }
@@ -121,24 +104,25 @@ export default function VideoForm() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!validate() || !parsed || !category) return;
+    if (!validate() || !parsed || !category || !captchaToken) return;
 
     setSubmitState("submitting");
     try {
-      const thumbnailPath = await resolveThumbnailPath(parsed.platform as VideoPlatform, parsed.videoId);
-      await submitVideo({
-        title: title.trim(),
-        platform: parsed.platform as VideoPlatform,
-        video_url: url.trim(),
-        video_id: parsed.videoId,
-        month: Number(month),
-        category,
-        thumbnail_path: thumbnailPath,
-      });
+      await submitVideo(
+        {
+          title: title.trim(),
+          url: url.trim(),
+          month: Number(month),
+          category,
+          thumbnail: await prepareThumbnail(),
+        },
+        captchaToken
+      );
       setSubmitState("success");
     } catch (err) {
       setSubmitError(toErrorMessage(err));
       setSubmitState("error");
+      turnstileRef.current?.reset(); // 토큰은 한 번만 쓸 수 있다
     }
   }
 
@@ -320,9 +304,11 @@ export default function VideoForm() {
         </p>
       )}
 
+      <TurnstileWidget ref={turnstileRef} action="video" onToken={setCaptchaToken} />
+
       <button
         type="submit"
-        disabled={submitState === "submitting" || !isSupabaseConfigured}
+        disabled={submitState === "submitting" || !isSupabaseConfigured || !captchaToken}
         className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink disabled:cursor-not-allowed disabled:opacity-40"
       >
         {submitState === "submitting" ? "등록하는 중..." : "영상 등록하기"}

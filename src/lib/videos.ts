@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { SupabaseNotConfiguredError } from "./letters";
 import type { VideoInput, VideoItem } from "./types";
+import { callApi } from "./apiClient";
 
 const VIDEO_COLUMNS =
   "id,nickname,title,platform,video_url,video_id,message,month,category,best_rank,thumbnail_path,created_at";
@@ -19,31 +20,29 @@ export async function fetchApprovedVideos(): Promise<VideoItem[]> {
   return (data ?? []) as unknown as VideoItem[];
 }
 
-/**
- * videos.nickname은 not null + 1~30자 체크 제약이 걸려 있어 빈 문자열("")로는 저장할
- * 수 없다. 닉네임 입력 UI를 없앤 뒤에도 기존 테이블 구조(컬럼/제약)는 그대로 두기로
- * 했으므로, 화면에서는 절대 보여주지 않는 이 고정값으로만 채운다.
- */
-const HIDDEN_NICKNAME_PLACEHOLDER = "-";
+export interface VideoSubmitInput {
+  title: string;
+  url: string;
+  month: number;
+  category: VideoInput["category"];
+  /** 직접 고른 대표 이미지(선택). 없으면 SOOP은 서버가 대표 이미지를 가져온다. */
+  thumbnail: Blob | null;
+}
 
 /**
- * 영상을 등록한다. 별도 승인 절차 없이 is_approved = true로 저장해 즉시 공개하며,
- * 문제가 있는 영상은 관리자가 Supabase Dashboard에서 is_approved를 false로 내려 숨긴다.
- * nickname/message는 더 이상 사용자에게 입력받지 않으므로, 기존 컬럼 제약을 만족하는
- * 값(nickname은 고정 placeholder, message는 null)으로 여기서 직접 채운다.
+ * 영상을 등록한다. 서버 API(/api/submit/video)가 Turnstile 확인 → URL·실제 영상 존재·중복 확인 →
+ * 대표 이미지 검사·저장 → videos 저장까지 처리한다(즉시 공개). nickname/message는 서버가 기존 제약에 맞는
+ * 고정값으로 채운다. 문제가 있는 영상은 관리자가 Supabase Dashboard에서 is_approved를 false로 내려 숨긴다.
  */
-export async function submitVideo(input: VideoInput): Promise<void> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const { error } = await supabase.from("videos").insert([
-    {
-      ...input,
-      nickname: HIDDEN_NICKNAME_PLACEHOLDER,
-      message: null,
-      is_approved: true,
-    },
-  ]);
-  if (error) throw error;
+export async function submitVideo(input: VideoSubmitInput, turnstileToken: string): Promise<void> {
+  const form = new FormData();
+  form.set("title", input.title);
+  form.set("url", input.url);
+  form.set("month", String(input.month));
+  form.set("category", input.category);
+  if (input.thumbnail) form.set("thumbnail", input.thumbnail, "thumbnail.webp");
+  form.set("token", turnstileToken);
+  await callApi("/api/submit/video", form);
 }
 
 /**

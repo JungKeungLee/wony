@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { SupabaseNotConfiguredError } from "./letters";
+import { isVideoVoteClosed } from "./constants";
 
 /**
  * 영상에 투표 1건을 추가한다. 이 파일(또는 다른 어디서도) video_votes를 절대
@@ -12,6 +13,7 @@ import { SupabaseNotConfiguredError } from "./letters";
  */
 export async function submitVideoVote(videoId: string): Promise<void> {
   if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
+  if (isVideoVoteClosed()) throw new Error("투표가 마감되었어요.");
 
   const { error } = await supabase.from("video_votes").insert([{ video_id: videoId }]);
   if (error) throw error;

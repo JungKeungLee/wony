@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { SupabaseNotConfiguredError } from "./letters";
 import type { ArchiveComment } from "./types";
+import { callApi } from "./apiClient";
 
 const ARCHIVE_COMMENT_COLUMNS = "id,archive_id,comment,created_at,updated_at";
 
@@ -35,24 +36,12 @@ export async function fetchArchiveCommentById(archiveId: string): Promise<Archiv
   return (data as unknown as ArchiveComment) ?? null;
 }
 
-/**
- * 아직 코멘트가 없는 방송 기록에 새로 등록한다. 항목당 1개만 있어야 하므로
- * archive_id에 unique 제약이 걸려 있고, 그 규칙이 여기서도 지켜진다.
- */
+/** 아직 코멘트가 없는 방송 기록에 새로 등록한다(관리자 서버 API). 항목당 1개(archive_id unique). */
 export async function createArchiveComment(
   archiveId: string,
   comment: string
 ): Promise<ArchiveComment> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const { data, error } = await supabase
-    .from("archive_comments")
-    .insert([{ archive_id: archiveId, comment }])
-    .select(ARCHIVE_COMMENT_COLUMNS)
-    .single();
-
-  if (error || !data) throw error ?? new Error("코멘트를 등록하지 못했습니다.");
-  return data as unknown as ArchiveComment;
+  return callApi<ArchiveComment>("/api/admin/archive-comment-create", { archiveId, comment });
 }
 
 /** 기존 코멘트 내용을 수정한다. */
@@ -60,34 +49,10 @@ export async function updateArchiveComment(
   archiveId: string,
   comment: string
 ): Promise<ArchiveComment> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const { data, error } = await supabase
-    .from("archive_comments")
-    .update({ comment, updated_at: new Date().toISOString() })
-    .eq("archive_id", archiveId)
-    .select(ARCHIVE_COMMENT_COLUMNS)
-    .single();
-
-  if (error || !data) throw error ?? new Error("코멘트를 수정하지 못했습니다.");
-  return data as unknown as ArchiveComment;
+  return callApi<ArchiveComment>("/api/admin/archive-comment-update", { archiveId, comment });
 }
 
-/**
- * 코멘트를 삭제한다. RLS가 조건에 안 맞는 행을 조용히 0건 처리할 수 있으므로,
- * "에러 없음"이 아니라 실제로 삭제된 행이 있는지(.select())로 성공 여부를 판단한다.
- */
+/** 코멘트를 삭제한다. 실제로 삭제된 행이 없으면 서버가 실패로 돌려준다. */
 export async function deleteArchiveComment(archiveId: string): Promise<void> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const { data, error } = await supabase
-    .from("archive_comments")
-    .delete()
-    .eq("archive_id", archiveId)
-    .select("id");
-
-  if (error) throw error;
-  if (!data || data.length === 0) {
-    throw new Error("삭제되지 않았습니다.");
-  }
+  await callApi("/api/admin/archive-comment-delete", { archiveId });
 }

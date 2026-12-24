@@ -1,5 +1,6 @@
 import { getMissingSupabaseEnvVars, isSupabaseConfigured, supabase } from "./supabase";
 import type { Letter, LetterInput } from "./types";
+import { callApi } from "./apiClient";
 
 const LETTER_COLUMNS = "id,nickname,content,message_2027,is_anonymous,created_at";
 
@@ -45,14 +46,11 @@ export async function fetchApprovedLetters(): Promise<Letter[]> {
 }
 
 /**
- * 편지를 등록한다. 별도 승인 절차 없이 is_approved = true로 저장해 즉시 공개한다.
+ * 편지를 등록한다. 서버 API(/api/submit/letter)가 Turnstile 확인 뒤 저장한다(즉시 공개).
  * 문제가 있는 편지는 관리자가 Supabase Dashboard에서 is_approved를 false로 내려 숨긴다.
  */
-export async function submitLetter(input: LetterInput): Promise<void> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-
-  const { error } = await supabase.from("letters").insert([{ ...input, is_approved: true }]);
-  if (error) throw error;
+export async function submitLetter(input: LetterInput, turnstileToken: string): Promise<void> {
+  await callApi("/api/submit/letter", { ...input, token: turnstileToken });
 }
 
 /** 편지 내용을 수정한다. 로그인이 없는 사이트라 누구나 수정할 수 있다는 전제로 동작한다. */

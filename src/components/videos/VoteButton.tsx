@@ -1,7 +1,12 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState, useSyncExternalStore, type MouseEvent } from "react";
 import { submitVideoVote } from "@/lib/videoVotes";
+import { isVideoVoteClosed } from "@/lib/constants";
+
+const subscribeNoop = () => () => {};
+/** 서버·첫 렌더는 "열림"으로 그리고, 화면에 붙은 뒤 마감 시각이 지났으면 버튼을 숨긴다(하이드레이션 불일치 방지). */
+const useVoteClosed = () => useSyncExternalStore(subscribeNoop, () => isVideoVoteClosed(), () => false);
 
 /** 성공 표시("★ 한 표가 전달됐어요 ✦")를 보여주는 시간이자, 그동안 버튼이 disabled로
  * 남아 있는 cooldown이기도 하다 - 연타로 여러 번 INSERT되는 것을 이걸로 막는다. */
@@ -23,6 +28,7 @@ interface VoteButtonProps {
  */
 export default function VoteButton({ videoId, className = "" }: VoteButtonProps) {
   const [state, setState] = useState<State>("idle");
+  const closed = useVoteClosed();
 
   async function handleClick(e: MouseEvent<HTMLButtonElement>) {
     // 카드 전체가 클릭 가능한 영역(영상 열기) 안에 놓일 수 있어, 그 상위 핸들러로
@@ -42,6 +48,8 @@ export default function VoteButton({ videoId, className = "" }: VoteButtonProps)
       setState("idle");
     }
   }
+
+  if (closed) return null;
 
   return (
     <button
