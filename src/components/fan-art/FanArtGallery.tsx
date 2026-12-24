@@ -8,6 +8,7 @@ import type { FanArt } from "@/lib/types";
 import FanArtCard from "./FanArtCard";
 import FanArtModal from "./FanArtModal";
 import FanArtStarMosaic from "./FanArtStarMosaic";
+import { FANART_STAR_OPEN_EVENT } from "./FanArtStarButton";
 import StatusToast from "@/components/ui/StatusToast";
 
 /**
@@ -69,6 +70,18 @@ export default function FanArtGallery() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mosaicOpen, setMosaicOpen] = useState(false);
   const closeMosaic = useCallback(() => setMosaicOpen(false), []);
+  /** 상단 버튼을 목록이 다 오기 전에 눌렀으면, 도착하는 대로 연다. */
+  const [mosaicRequested, setMosaicRequested] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setMosaicRequested(true);
+    window.addEventListener(FANART_STAR_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(FANART_STAR_OPEN_EVENT, onOpen);
+  }, []);
+  if (mosaicRequested && status === "success" && arts.length > 0) {
+    setMosaicRequested(false);
+    setActiveIndex(null);
+    setMosaicOpen(true);
+  }
   const columnCount = useColumnCount();
   const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
 
@@ -158,19 +171,12 @@ export default function FanArtGallery() {
         ))}
       </div>
 
-      {/* 전시의 마지막 - 모든 작품이 하나의 별로 모이는 모자이크 */}
+      {/* 전시의 마지막. "모두의 별 보기"는 메뉴 상단(FanArtHero)으로 옮겼다. */}
       <div className="flex flex-col items-center gap-3 px-6 pb-32 text-center">
         <span aria-hidden className="text-star/60">✦</span>
         <p className="break-keep font-serif-kr text-sm text-text-soft sm:text-base">
           여기까지 {arts.length}점의 작품을 함께 보셨습니다
         </p>
-        <button
-          type="button"
-          onClick={() => setMosaicOpen(true)}
-          className="mt-2 border border-star/40 px-7 py-3 text-xs tracking-[0.25em] text-star transition-colors hover:border-star hover:bg-star/10"
-        >
-          ✦ 모두의 별 보기
-        </button>
       </div>
 
       <FanArtStarMosaic

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HiddenStar from "@/components/effects/HiddenStar";
+import FanArtStarButton from "./FanArtStarButton";
 
 export default function FanArtHero() {
   return (
@@ -14,12 +15,15 @@ export default function FanArtHero() {
       <p className="font-serif-kr max-w-md text-base text-text-soft sm:text-lg">
         팬들의 마음으로 완성된 또 하나의 워니
       </p>
-      <Link
-        href="/fan-art/write"
-        className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-      >
-        [ 팬아트 보내기 ]
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <FanArtStarButton />
+        <Link
+          href="/fan-art/write"
+          className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+        >
+          [ 팬아트 보내기 ]
+        </Link>
+      </div>
     </section>
   );
 }

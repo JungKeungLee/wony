@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { getFanArtImageUrl, getFanArtThumb } from "@/lib/fanArt";
@@ -11,8 +11,8 @@ import type { FanArt } from "@/lib/types";
 /**
  * "모두의 별" - 갤러리의 모든 작품(목록용 경량 썸네일)이 화면 곳곳(보이는 카드는 그 자리)에서 날아와
  * 하나의 큰 별 모양 모자이크로 모인다. 별 칸이 작품 수보다 많으면 남는 칸은 금빛 별가루로 채운다.
- * 다 모이면 별 뒤로 빛이 번지고 문구가 떠오른다. 별 안의 작품을 누르면 그 작품의 점등 감상으로
- * 이어진다. 작품 수는 실제 승인 작품 수로 계산하며, 작가 수로 표현하지 않는다.
+ * 다 모이면 별 뒤로 빛이 번지고 문구가 떠오른다. 잠시 뒤 금빛이 부드럽게 한 번 터지고, 첫 번째 작품이
+ * 별 속 자리에서 화면 가운데로 커지며 점등 감상(FanArtModal)으로 이어진다. 그 전에 작품을 누르면 그 작품부터 본다. 작품 수는 실제 승인 작품 수로 계산하며, 작가 수로 표현하지 않는다.
  */
 
 interface FanArtStarMosaicProps {
@@ -24,6 +24,10 @@ interface FanArtStarMosaicProps {
 }
 
 const FLY_S = 1.35;
+/** 다 모인 별을 보여주는 시간, 금빛 터짐 길이(초). 터짐이 끝나면 첫 작품 감상으로 넘어간다. */
+const HOLD_S = 1.6;
+const BURST_S = 0.95;
+const SPARK_COUNT = 8;
 const STAGGER_S = 0.028;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -110,6 +114,15 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
   const [resizeTick, setResizeTick] = useState(0);
   /** 별이 다 모인 배치(그 배치가 지금 배치와 같을 때만 빛과 문구를 켠다). */
   const [formedLayout, setFormedLayout] = useState<object | null>(null);
+  /** 금빛이 터지는 중인 배치. */
+  const [burstLayout, setBurstLayout] = useState<object | null>(null);
+  /** 첫 작품 감상으로 넘길 때는 모자이크를 빨리 걷어, 커지는 작품을 가리지 않게 한다. */
+  const [fastExit, setFastExit] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setFastExit(false);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -194,6 +207,31 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
   }, [layout, instant]);
 
   const formed = layout !== null && formedLayout === layout;
+  const burst = layout !== null && burstLayout === layout;
+  // 부모가 매번 새 함수를 넘겨도 터짐 → 감상 타이머가 다시 시작되지 않게 최신 콜백만 기억한다.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  });
+
+  // 다 모인 별을 잠시 보여준 뒤 금빛 터짐으로.
+  useEffect(() => {
+    if (!formed || !layout) return;
+    const timer = window.setTimeout(() => setBurstLayout(layout), HOLD_S * 1000);
+    return () => window.clearTimeout(timer);
+  }, [formed, layout]);
+
+  // 터짐이 끝나면 첫 번째 작품을 별 속 자리에서 감상 화면으로 넘긴다(모션 줄이기면 바로).
+  useEffect(() => {
+    if (!burst || arts.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector('[data-mosaic-art="0"]');
+      if (!el) return;
+      setFastExit(true);
+      onSelectRef.current(0, el.getBoundingClientRect());
+    }, instant ? 0 : BURST_S * 1000);
+    return () => window.clearTimeout(timer);
+  }, [burst, arts.length, instant]);
 
   if (typeof document === "undefined") return null;
 
@@ -207,7 +245,7 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
           aria-label="모두의 별"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.45 } }}
+          exit={{ opacity: 0, transition: { duration: fastExit ? 0.18 : 0.45 } }}
           transition={{ duration: instant ? 0 : 0.5 }}
           onClick={onClose}
           className="fixed inset-0 z-[60] overflow-hidden bg-[#040407]/[0.97]"
@@ -227,13 +265,62 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
             transition={{ duration: instant ? 0 : 1.6, ease: "easeOut" }}
           />
 
+          {/* 금빛 터짐 - 빛 원 하나, 고리 하나, 작은 빛 몇 개(transform·opacity만, 흐림 필터 없음) */}
+          {burst && !instant && (
+            <>
+              <motion.span
+                aria-hidden
+                className="pointer-events-none absolute rounded-full bg-[radial-gradient(closest-side,rgba(255,238,200,0.55),rgba(255,214,140,0.16)_55%,transparent)]"
+                style={{ left: layout.cx - layout.R * 1.2, top: layout.cy - layout.R * 1.2, width: layout.R * 2.4, height: layout.R * 2.4 }}
+                initial={{ opacity: 0, scale: 0.45 }}
+                animate={{ opacity: [0, 0.95, 0], scale: [0.45, 1.15, 1.45] }}
+                transition={{ duration: BURST_S, ease: "easeOut", times: [0, 0.3, 1] }}
+              />
+              <motion.span
+                aria-hidden
+                className="pointer-events-none absolute rounded-full border border-star/60"
+                style={{ left: layout.cx - layout.R * 0.5, top: layout.cy - layout.R * 0.5, width: layout.R, height: layout.R }}
+                initial={{ opacity: 0.9, scale: 0.4 }}
+                animate={{ opacity: 0, scale: 2.6 }}
+                transition={{ duration: BURST_S, ease: [0.2, 0.7, 0.3, 1] }}
+              />
+              {Array.from({ length: SPARK_COUNT }, (_, k) => {
+                const a = (k / SPARK_COUNT) * Math.PI * 2 + 0.3;
+                const d = layout.R * (1.05 + (k % 2) * 0.3);
+                return (
+                  <motion.span
+                    key={k}
+                    aria-hidden
+                    className="pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-[#ffe9b8]"
+                    style={{ left: layout.cx - 3, top: layout.cy - 3 }}
+                    initial={{ opacity: 0, x: 0, y: 0, scale: 0.6 }}
+                    animate={{ opacity: [0, 1, 0], x: Math.cos(a) * d, y: Math.sin(a) * d, scale: [0.6, 1.2, 0.5] }}
+                    transition={{ duration: BURST_S, ease: "easeOut" }}
+                  />
+                );
+              })}
+            </>
+          )}
+
           {layout.tiles.map((tile) => {
             const art = tile.artIndex !== null ? arts[tile.artIndex] : null;
+            const isFirst = tile.artIndex === 0;
+            const settledPose = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
             const common = {
-              initial: tile.from,
-              animate: { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 },
-              transition: instant ? { duration: 0 } : { duration: FLY_S, ease: EASE, delay: tile.delay },
-              style: { left: tile.left, top: tile.top, width: tile.size, height: tile.size },
+              // 별가루는 날아오지 않고 제자리에서 밝아지기만 한다(움직이는 레이어 수를 줄인다).
+              initial: art ? tile.from : { x: 0, y: 0, scale: 1, rotate: 0, opacity: 0 },
+              // 터질 때 첫 작품만 살짝 떠오르고 나머지는 물러난다.
+              animate: burst
+                ? isFirst
+                  ? { ...settledPose, scale: 1.25 }
+                  : { ...settledPose, opacity: art ? 0.3 : 0 }
+                : settledPose,
+              transition: instant
+                ? { duration: 0 }
+                : burst
+                  ? { duration: 0.6, ease: "easeOut" as const }
+                  : { duration: FLY_S, ease: EASE, delay: tile.delay },
+              style: { left: tile.left, top: tile.top, width: tile.size, height: tile.size, zIndex: burst && isFirst ? 2 : undefined },
             };
             if (!art) {
               return (
@@ -251,14 +338,16 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
                 key={tile.key}
                 type="button"
                 aria-label={`팬아트 ${tile.artIndex! + 1}번 보기`}
+                data-mosaic-art={tile.artIndex!}
                 {...common}
-                whileHover={formed ? { scale: 1.12, zIndex: 2 } : undefined}
+                whileHover={formed && !burst ? { scale: 1.12, zIndex: 2 } : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (!formed) return;
                   onSelect(tile.artIndex!, e.currentTarget.getBoundingClientRect());
                 }}
-                className="absolute overflow-hidden bg-[#0d0c12] shadow-[0_4px_14px_-6px_rgba(0,0,0,0.9)] ring-1 ring-star/25"
+                // 날아오는 동안은 그림자·테두리를 빼 그리는 비용을 줄이고, 다 모인 뒤에 붙인다.
+                className={`absolute overflow-hidden bg-[#0d0c12] ${formed ? "shadow-[0_4px_14px_-6px_rgba(0,0,0,0.9)] ring-1 ring-star/25" : ""}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- 목록용 경량 썸네일(없으면 원본)로 만드는 모자이크 칸 */}
                 <img
@@ -282,7 +371,7 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
             <p className="break-keep font-serif-kr text-base text-text sm:text-xl">
               {arts.length}점의 작품이 모여 하나의 별이 되었습니다
             </p>
-            <p className="text-[11px] tracking-[0.12em] text-text-soft/70">작품을 누르면 크게 볼 수 있습니다</p>
+            <p className="text-[11px] tracking-[0.12em] text-text-soft/70">곧 첫 번째 작품부터 감상이 시작됩니다</p>
           </motion.div>
 
           <button
