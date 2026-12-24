@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import BestClipCard from "./BestClipCard";
+import BestCinemaBanner from "./BestCinemaBanner";
 import type { VideoItem } from "@/lib/types";
 import HiddenStar from "@/components/effects/HiddenStar";
 import { useSiteMode } from "@/context/SiteModeContext";
@@ -59,16 +60,9 @@ export default function BestClipsSection({
         ✦
       </span>
 
-      <div className="mx-auto flex max-w-5xl flex-col items-center gap-3 px-6 text-center">
-        <span className="font-display text-xs tracking-[0.4em] text-star">
-          2026 BEST CLIPS
-        </span>
-        <h2 className="font-display text-3xl tracking-wide text-text sm:text-5xl">
-          BEST OF THE YEAR
-        </h2>
-        <p className="font-serif-kr text-text-soft">
-          워냥이들이 뽑은 올해 최고의 순간
-        </p>
+      {/* 시네마틱 배너 - 발표 전에는 순위와 무관한 달별 썸네일, 발표를 본 뒤에는 1위 썸네일 */}
+      <div className="px-4 sm:px-6">
+        <BestCinemaBanner videos={allVideos} featured={awardCompleted ? firstEntry?.video ?? null : null} />
       </div>
 
       {/* WONY AWARDS 2026 CTA - 다른 route로 이동하지 않고, 이 페이지 위에

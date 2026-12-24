@@ -16,8 +16,8 @@ interface VideoCardProps {
 }
 
 /**
- * 작은 상영관 스크린 모양의 영상 카드. 어두운 베젤 안의 화면은 평소 조금 어둡게 꺼져 있다가,
- * 마우스를 올리면 불이 들어오듯 밝아지고 뒤로 썸네일 색의 빛이 은은하게 번진다(PC 전용 -
+ * 작은 상영관 스크린 모양의 영상 카드. 썸네일은 원래 밝기 그대로 보이고, 마우스를 올리면 화면이
+ * 살짝 다가오며 아래 표시줄이 금빛으로 차고 뒤로 썸네일 색의 빛이 은은하게 번진다(PC 전용 -
  * 같은 썸네일 이미지를 흐리게 겹쳐 쓰므로 추가 요청이 없다). 모바일은 재생 표시를 항상 보여준다.
  */
 export default function VideoCard({ video, delay = 0, onOpen }: VideoCardProps) {
@@ -64,8 +64,9 @@ export default function VideoCard({ video, delay = 0, onOpen }: VideoCardProps) 
                   src={thumbnail!}
                   alt={video.title}
                   loading="lazy"
+                  decoding="async"
                   onError={() => setHasError(true)}
-                  className="h-full w-full object-cover brightness-[0.8] transition-[filter] duration-700 group-hover:brightness-100"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-out sm:group-hover:scale-[1.04]"
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-bg-soft text-star/50">
@@ -77,7 +78,16 @@ export default function VideoCard({ video, delay = 0, onOpen }: VideoCardProps) 
               {/* 가장자리 비네트 */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.5))]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgba(0,0,0,0.38))]"
+              />
+              {/* 아래쪽 은은한 그늘 + 상영 중 표시줄(호버 시 금빛으로 채워진다) */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,rgba(0,0,0,0.45),transparent)]"
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-star/80 transition-transform duration-700 ease-out sm:group-hover:scale-x-100"
               />
 
               <span className="absolute left-2 top-2 border border-white/15 bg-black/55 px-2 py-0.5 font-display text-[10px] tracking-[0.2em] text-text/90 backdrop-blur-sm">

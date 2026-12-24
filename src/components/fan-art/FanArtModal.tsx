@@ -73,7 +73,9 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
   const [deleteError, setDeleteError] = useState("");
   /** 닫는 중이면 작품이 돌아갈 목록 액자 위치(보이지 않으면 null - 그냥 어두워지며 닫힌다). */
   const [closing, setClosing] = useState<{ target: DOMRect | null } | null>(null);
-  const touchRef = useRef<{ x: number; y: number } | null>(null);
+  /** 좌우 밀기(터치·펜·마우스 공통) - 작품 위에서 밀어도 넘어간다. 밀고 난 직후의 클릭(닫기)은 무시한다. */
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
   /** 전시 관람 중인지 - 전체화면(지원 브라우저)으로 7초마다 조명이 꺼졌다 다음 작품에서 켜진다. BGM은 그대로. */
   const [touring, setTouring] = useState(false);
 
@@ -98,15 +100,41 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, [touring]);
 
-  // 관람 중: 다음 작품 원본 1장만 미리 받아 두고, TOUR_MS 뒤 넘긴다(손으로 넘기면 시간이 다시 시작).
+  // 이전·다음 작품 원본만 미리 받아 둔다(수동·자동 공통, 그 밖의 원본은 받지 않는다).
+  useEffect(() => {
+    if (index === null || arts.length < 2) return;
+    const around = new Set([(index + 1) % arts.length, (index - 1 + arts.length) % arts.length]);
+    for (const i of around) {
+      if (i === index) continue;
+      const preload = new Image();
+      preload.decoding = "async";
+      preload.src = getFanArtImageUrl(arts[i].image_path);
+    }
+  }, [index, arts]);
+
+  // 자동 감상: TOUR_MS마다 다음 작품으로(손으로 넘기면 시간이 다시 시작).
   useEffect(() => {
     if (!touring || index === null || arts.length < 2 || closing) return;
-    const next = arts[(index + 1) % arts.length];
-    const preload = new Image();
-    preload.src = getFanArtImageUrl(next.image_path);
     const timer = window.setTimeout(() => onNavigate((index + 1) % arts.length), TOUR_MS);
     return () => window.clearTimeout(timer);
   }, [touring, index, arts, closing, onNavigate]);
+
+  function handlePointerDown(e: React.PointerEvent) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    swipeRef.current = { x: e.clientX, y: e.clientY };
+  }
+
+  function handlePointerUp(e: React.PointerEvent) {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || index === null || arts.length < 2) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dy) > Math.abs(dx)) return;
+    suppressClickRef.current = true;
+    window.setTimeout(() => (suppressClickRef.current = false), 350);
+    navigate(dx < 0 ? (index + 1) % arts.length : (index - 1 + arts.length) % arts.length);
+  }
 
   function finishClose() {
     setClosing(null);
@@ -177,29 +205,25 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
             animate={{ opacity: closing ? 0 : 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: instant ? 0 : closing ? RETURN_S : 0.45, ease: "easeInOut" }}
-            onClick={closeModal}
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              touchRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+            onClick={() => {
+              if (!suppressClickRef.current) closeModal();
             }}
-            onTouchEnd={(e) => {
-              const start = touchRef.current;
-              const t = e.changedTouches[0];
-              touchRef.current = null;
-              if (!start || !t || arts.length < 2) return;
-              const dx = t.clientX - start.x;
-              const dy = t.clientY - start.y;
-              if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dy) > Math.abs(dx)) return;
-              navigate(dx < 0 ? (index + 1) % arts.length : (index - 1 + arts.length) % arts.length);
-            }}
-            className="fixed inset-0 z-50 bg-[#040407]/[0.96]"
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={() => (swipeRef.current = null)}
+            className="fixed inset-0 z-50 touch-pan-y bg-[#040407]/[0.96]"
           />
         )}
       </AnimatePresence>
 
       {/* 작품 무대 - 배경과 따로 두어, 닫을 때 배경이 어두워지는 동안 작품이 목록 자리로 날아갈 수 있게 한다. */}
       {open && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+        <div
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => (swipeRef.current = null)}
+        >
           <motion.button
             type="button"
             onClick={closeModal}
@@ -210,14 +234,31 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
             ✕
           </motion.button>
 
+          {/* 감상 방식 - 기본은 수동(좌우 버튼·키·밀기), 자동은 7초마다 다음 작품(누를 때만 전체화면 요청) */}
           {arts.length > 1 && !closing && (
-            <button
-              type="button"
-              onClick={touring ? stopTour : startTour}
-              className="pointer-events-auto absolute left-3 top-3 flex h-11 items-center gap-2 px-2 text-[11px] tracking-[0.2em] text-text/60 transition-colors hover:text-star sm:left-6 sm:top-6"
+            <div
+              role="group"
+              aria-label="감상 방식"
+              className="pointer-events-auto absolute left-3 top-3 flex h-11 items-center gap-1 text-[11px] tracking-[0.2em] sm:left-6 sm:top-6"
             >
-              {touring ? "❚❚ 관람 멈춤" : "▷ 전시 관람"}
-            </button>
+              <button
+                type="button"
+                aria-pressed={!touring}
+                onClick={() => touring && stopTour()}
+                className={`px-2 py-2 transition-colors ${touring ? "text-text/45 hover:text-text" : "text-star"}`}
+              >
+                수동 감상
+              </button>
+              <span aria-hidden className="text-text/25">·</span>
+              <button
+                type="button"
+                aria-pressed={touring}
+                onClick={() => !touring && startTour()}
+                className={`px-2 py-2 transition-colors ${touring ? "text-star" : "text-text/45 hover:text-text"}`}
+              >
+                {touring ? "❚❚ 자동 감상 중" : "▷ 자동 감상"}
+              </button>
+            </div>
           )}
 
           {touring && !closing && (
@@ -436,7 +477,7 @@ function ExhibitStage({
             ref={frameRef}
             onClick={(e) => e.stopPropagation()}
             style={{ x, y, scale }}
-            className="pointer-events-auto relative bg-[#0d0c12] p-3 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95)] ring-1 ring-star/20 sm:p-5"
+            className="pointer-events-auto relative touch-pan-y bg-[#0d0c12] p-3 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95)] ring-1 ring-star/20 sm:p-5"
           >
             <motion.div
               className="relative overflow-hidden ring-1 ring-white/[0.06]"
@@ -447,12 +488,13 @@ function ExhibitStage({
             >
               {thumb && !originalLoaded && (
                 // eslint-disable-next-line @next/next/no-img-element -- 원본이 오기 전 같은 자리에 잠깐 깔아 두는 목록 썸네일
-                <img src={thumb.src} alt="" aria-hidden className="absolute inset-0 h-full w-full object-contain" />
+                <img src={thumb.src} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-contain" />
               )}
               {/* eslint-disable-next-line @next/next/no-img-element -- 원본 비율 그대로 보여주는 감상 화면(Storage 원본) */}
               <img
                 src={original}
                 alt={title ? `팬아트 「${title}」` : "팬아트"}
+                draggable={false}
                 onLoad={() => setOriginalLoaded(true)}
                 onError={() => setHasError(true)}
                 className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-500 ${originalLoaded ? "opacity-100" : "opacity-0"}`}

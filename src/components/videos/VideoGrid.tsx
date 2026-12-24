@@ -15,6 +15,40 @@ import ChapterNote from "@/components/narrative/ChapterNote";
 
 type Status = "loading" | "success" | "error";
 
+/** 필름 구멍 한 줄 - 그라데이션 반복으로 그려 요소를 늘리지 않는다. */
+const FILM_HOLES =
+  "block h-2 bg-[repeating-linear-gradient(90deg,transparent_0_6px,rgba(255,240,215,0.16)_6px_14px,transparent_14px_20px)] bg-[length:20px_4px] bg-center bg-repeat-x";
+
+function FilmFrame({
+  active,
+  onClick,
+  label,
+  sub,
+  empty = false,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  sub: string;
+  empty?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex min-w-[52px] shrink-0 flex-col items-center gap-0.5 border px-2.5 py-1.5 transition-colors duration-300 ${
+        active
+          ? "border-star/60 bg-[linear-gradient(to_bottom,rgba(255,226,170,0.18),rgba(255,226,170,0.05))] text-star"
+          : `border-white/10 bg-white/[0.02] hover:border-white/25 hover:text-text ${empty ? "text-text-soft/35" : "text-text-soft"}`
+      }`}
+    >
+      <span className="font-display text-[11px] tracking-[0.15em]">{label}</span>
+      <span className={`font-display text-[9px] tracking-[0.2em] ${active ? "text-star/70" : "text-text-soft/40"}`}>{sub}</span>
+    </button>
+  );
+}
+
 export default function VideoGrid() {
   const { isContributeMode } = useSiteMode();
   const [status, setStatus] = useState<Status>("loading");
@@ -94,6 +128,9 @@ export default function VideoGrid() {
       .map(([month, items]) => ({ month, items }));
   }, [filtered]);
 
+  /** 영상이 있는 달 - 없는 달의 필름 칸은 흐리게(누를 수는 있다). */
+  const monthCounts = useMemo(() => new Set(videos.map((v) => v.month)), [videos]);
+
   const activeIndex = activeVideo ? modalList.findIndex((v) => v.id === activeVideo.id) : null;
 
   if (status === "loading") {
@@ -140,33 +177,24 @@ export default function VideoGrid() {
 
   return (
     <>
-      <nav
-        aria-label="월별 클립 필터"
-        className="sticky top-16 z-30 border-y border-white/10 bg-bg/85 backdrop-blur-md"
-      >
-        <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 py-3 sm:justify-center sm:gap-2 sm:px-6">
-          <button
-            type="button"
-            onClick={() => selectMonth(null)}
-            className={`shrink-0 px-3 py-1.5 text-xs tracking-[0.15em] transition-colors ${
-              selectedMonth === null ? "text-pink" : "text-text-soft hover:text-text"
-            }`}
-          >
-            ALL
-          </button>
+      {/* 추억의 필름 - 위아래 필름 구멍 사이에 달마다 한 칸씩. 고른 달의 칸은 빛이 비친 듯 밝아진다.
+          흐림(backdrop-blur) 없이 거의 불투명한 배경만 써서 스크롤 중에도 가볍다. */}
+      <nav aria-label="월별 클립 필터 - 추억의 필름" className="sticky top-16 z-30 bg-[#08070b]/95">
+        <span aria-hidden className={FILM_HOLES} />
+        <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-1.5 [scrollbar-width:none] sm:justify-center sm:px-6">
+          <FilmFrame active={selectedMonth === null} onClick={() => selectMonth(null)} label="ALL" sub={`${videos.length}`} />
           {MONTH_LABELS_EN.map((label, i) => (
-            <button
+            <FilmFrame
               key={label}
-              type="button"
+              active={selectedMonth === i + 1}
               onClick={() => selectMonth(i + 1)}
-              className={`shrink-0 px-3 py-1.5 text-xs tracking-[0.15em] transition-colors ${
-                selectedMonth === i + 1 ? "text-pink" : "text-text-soft hover:text-text"
-              }`}
-            >
-              {label}
-            </button>
+              label={label}
+              sub={String(i + 1).padStart(2, "0")}
+              empty={!monthCounts.has(i + 1)}
+            />
           ))}
         </div>
+        <span aria-hidden className={FILM_HOLES} />
       </nav>
 
       {monthGroups.length === 0 ? (
@@ -177,12 +205,17 @@ export default function VideoGrid() {
         <div className="mx-auto max-w-5xl px-6 pb-8">
           {monthGroups.map(({ month, items }) => (
             <section key={month} className="py-10">
-              <div className="mb-6 flex items-baseline gap-3">
+              <div className="mb-6 flex items-center gap-3">
                 <span className="font-display text-2xl text-text-soft/30 sm:text-3xl">
                   {String(month).padStart(2, "0")}
                 </span>
                 <span className="font-display text-sm tracking-[0.3em] text-star">
                   {MONTH_LABELS_FULL[month - 1]}
+                </span>
+                {/* 필름 한 줄 - 이 달의 기억이 몇 편인지 */}
+                <span aria-hidden className="h-px flex-1 bg-[linear-gradient(90deg,rgba(255,214,120,0.35),transparent)]" />
+                <span className="font-display text-[10px] tracking-[0.3em] text-text-soft/50">
+                  {items.length} {items.length === 1 ? "CLIP" : "CLIPS"}
                 </span>
               </div>
 

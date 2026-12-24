@@ -50,10 +50,29 @@ function formatDate(iso: string): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** 16:9 스크린 크기 - 아래 정보 영역 자리를 남기고 화면 안에 들어오게 한다. */
-function fitScreen() {
+/**
+ * 전체화면 상태. native = Fullscreen API로 스크린(베젤 포함) 요소만 화면 가득, css = API를 못 쓰는
+ * 환경(아이폰 Safari 등)에서 상영관을 화면 가득 채우는 대체 방식(정보·여백을 숨기고 스크린만 키운다).
+ */
+type FsMode = "none" | "native" | "css";
+type WebkitDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type WebkitEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+
+function currentFullscreenElement(): Element | null {
+  const d = document as WebkitDoc;
+  return document.fullscreenElement ?? d.webkitFullscreenElement ?? null;
+}
+
+/** 16:9 스크린 크기 - 아래 정보 영역 자리를 남기고 화면 안에 들어오게 한다(전체화면 대체 방식이면 화면 가득). */
+function fitScreen(full = false) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  if (full) {
+    // 세로 스크롤바 폭을 빼야 가로 스크롤이 생기지 않는다.
+    const cw = Math.min(vw, document.documentElement.clientWidth || vw);
+    const w = Math.max(240, Math.min(cw - 12, ((vh - 12) * 16) / 9));
+    return { width: Math.round(w), height: Math.round((w * 9) / 16) };
+  }
   const mobile = vw < 640;
   const maxW = Math.min(vw - (mobile ? 24 : 168), 1120);
   const maxH = vh < 520 ? vh * 0.7 : vh - (mobile ? 300 : 290);
@@ -92,6 +111,64 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
   const [closing, setClosing] = useState<{ target: DOMRect | null } | null>(null);
   const [direction, setDirection] = useState(1);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const [fsMode, setFsMode] = useState<FsMode>("none");
+  /** 전체화면으로 띄울 스크린 요소(ScreenStage가 알려준다). */
+  const fsTargetRef = useRef<HTMLDivElement | null>(null);
+  /** 브라우저가 Esc로 전체화면을 막 끈 시각 - 같은 Esc가 상영관까지 닫지 않게 한다. */
+  const fsExitAtRef = useRef(0);
+
+  // 닫히면 전체화면 상태도 처음으로.
+  if (!open && fsMode !== "none") setFsMode("none");
+
+  function enterFullscreen() {
+    const el = fsTargetRef.current as WebkitEl | null;
+    if (!el) return;
+    if (typeof el.requestFullscreen === "function" && document.fullscreenEnabled) {
+      el.requestFullscreen().then(
+        () => setFsMode("native"),
+        () => setFsMode("css")
+      );
+      return;
+    }
+    if (typeof el.webkitRequestFullscreen === "function") {
+      try {
+        el.webkitRequestFullscreen();
+        setFsMode("native");
+        // 아이폰처럼 함수는 있어도 실제로 안 되는 경우 대체 방식으로.
+        window.setTimeout(() => {
+          if (!currentFullscreenElement()) setFsMode((m) => (m === "native" ? "css" : m));
+        }, 400);
+        return;
+      } catch {
+        // 아래 대체 방식
+      }
+    }
+    setFsMode("css");
+  }
+
+  function exitFullscreen() {
+    if (currentFullscreenElement()) {
+      const d = document as WebkitDoc;
+      if (typeof document.exitFullscreen === "function") void document.exitFullscreen().catch(() => {});
+      else d.webkitExitFullscreen?.();
+    }
+    setFsMode("none");
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onChange = () => {
+      if (currentFullscreenElement()) return;
+      fsExitAtRef.current = performance.now();
+      setFsMode((m) => (m === "native" ? "none" : m));
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, [open]);
 
   // 영상을 보는 동안 BGM을 서서히 멈추고, 닫기 시작하면 (그 사이 사용자가 직접 MUSIC OFF를 누르지
   // 않은 이상) 서서히 되돌린다. 이전/다음으로 넘어갈 때는 계속 열려 있는 상태라 다시 실행되지 않는다.
@@ -106,6 +183,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
     if (!video || closing) return;
     setConfirmOpen(false);
     setDeleteError("");
+    if (fsMode !== "none") exitFullscreen();
     if (instant) {
       onClose();
       return;
@@ -151,7 +229,19 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
 
     function handleKeyDown(e: KeyboardEvent) {
       if (index === null) return;
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape") {
+        // 전체화면 중의 Esc는 전체화면만 끈다(브라우저가 이미 끈 직후의 같은 Esc도 무시).
+        if (fsMode !== "none" || currentFullscreenElement() || performance.now() - fsExitAtRef.current < 400) {
+          e.preventDefault();
+          exitFullscreen();
+          return;
+        }
+        closeModal();
+      }
+      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (fsMode === "none") enterFullscreen();
+        else exitFullscreen();
+      }
       if (e.key === "ArrowLeft") navigate(-1);
       if (e.key === "ArrowRight") navigate(1);
     }
@@ -162,7 +252,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
       window.removeEventListener("keydown", handleKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video, index, videos.length, closing]);
+  }, [video, index, videos.length, closing, fsMode]);
 
   const info = video && (
     <>
@@ -177,6 +267,16 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
           <span className="border border-star/40 px-2 py-0.5 text-[10px] tracking-[0.1em] text-star">
             ⭐ 2026 BEST #{video.best_rank}
           </span>
+        )}
+        {video.platform === "soop" && (
+          <a
+            href={getVideoWatchUrl(video.platform, video.video_id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 border border-star/35 px-2.5 py-0.5 text-[10px] tracking-[0.15em] text-star/85 transition-colors hover:border-star hover:text-star"
+          >
+            SOOP에서 보기 <span aria-hidden>↗</span>
+          </a>
         )}
       </div>
       <h3 className="mt-3 max-w-2xl break-keep text-center font-serif-kr text-lg leading-snug text-text sm:text-xl">
@@ -254,9 +354,11 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
               if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dy) > Math.abs(dx)) return;
               navigate(dx < 0 ? 1 : -1);
             }}
-            className="fixed inset-0 z-50 overflow-y-auto overscroll-contain"
+            className={`fixed inset-0 z-50 overscroll-contain ${fsMode === "css" ? "overflow-hidden" : "overflow-y-auto"}`}
           >
-            <div className="flex min-h-full flex-col items-center justify-center px-3 py-16 sm:py-14">
+            <div
+              className={`flex min-h-full flex-col items-center justify-center ${fsMode === "css" ? "p-0" : "px-3 py-16 sm:py-14"}`}
+            >
               <AnimatePresence mode="wait" initial={false} custom={direction}>
                 <ScreenStage
                   key={video.id}
@@ -268,6 +370,10 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
                   lowPower={lowPower}
                   direction={direction}
                   info={info}
+                  cssFullscreen={fsMode === "css"}
+                  onScreenEl={(el) => {
+                    fsTargetRef.current = el;
+                  }}
                 />
               </AnimatePresence>
             </div>
@@ -284,6 +390,21 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
             >
               ✕
             </motion.button>
+
+            {!closing && (
+              <button
+                type="button"
+                onClick={fsMode === "none" ? enterFullscreen : exitFullscreen}
+                aria-label={fsMode === "none" ? "전체화면으로 보기" : "전체화면 끝내기"}
+                aria-pressed={fsMode !== "none"}
+                className="pointer-events-auto absolute right-14 top-3 flex h-11 items-center gap-1.5 px-2 text-text/65 transition-colors hover:text-star sm:right-20 sm:top-6"
+              >
+                <span aria-hidden className="text-lg leading-none">{fsMode === "none" ? "⛶" : "⤡"}</span>
+                <span className="hidden text-[11px] tracking-[0.15em] sm:inline">
+                  {fsMode === "none" ? "전체화면" : "전체화면 끝내기"}
+                </span>
+              </button>
+            )}
 
             {videos.length > 1 && !closing && (
               <>
@@ -351,6 +472,8 @@ function ScreenStage({
   lowPower,
   direction,
   info,
+  cssFullscreen,
+  onScreenEl,
 }: {
   video: VideoItem;
   origin: DOMRect | null;
@@ -360,6 +483,8 @@ function ScreenStage({
   lowPower: boolean;
   direction: number;
   info: ReactNode;
+  cssFullscreen: boolean;
+  onScreenEl: (el: HTMLDivElement | null) => void;
 }) {
   const embedUrl = getVideoEmbedUrl(video.platform, video.video_id);
   const thumbnail = resolveVideoThumbnail(video);
@@ -377,11 +502,11 @@ function ScreenStage({
   const [opensFromLine] = useState(() => !origin && !instant);
 
   useLayoutEffect(() => {
-    const update = () => setBox(fitScreen());
+    const update = () => setBox(fitScreen(cssFullscreen));
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
+  }, [cssFullscreen]);
 
   useLayoutEffect(() => {
     if (!box || settled) return;
@@ -464,10 +589,13 @@ function ScreenStage({
 
             {/* 스크린(베젤 포함) */}
             <motion.div
-              ref={screenRef}
+              ref={(el) => {
+                screenRef.current = el;
+                onScreenEl(el);
+              }}
               onClick={(e) => e.stopPropagation()}
               style={{ x, y, scale }}
-              className="absolute inset-0 bg-[#07070a] p-1.5 shadow-[0_40px_90px_-30px_rgba(0,0,0,1)] ring-1 ring-star/20"
+              className="absolute inset-0 bg-[#07070a] p-1.5 shadow-[0_40px_90px_-30px_rgba(0,0,0,1)] ring-1 ring-star/20 [&:fullscreen]:bg-black [&:fullscreen]:p-0 [&:fullscreen]:ring-0"
             >
               <motion.div
                 className="relative h-full w-full overflow-hidden bg-black"
@@ -552,7 +680,8 @@ function ScreenStage({
             </motion.div>
           </div>
 
-          {/* 영상 정보 */}
+          {/* 영상 정보 - 전체화면 대체 방식에서는 스크린만 남긴다 */}
+          {!cssFullscreen && (
           <motion.div
             onClick={(e) => e.stopPropagation()}
             initial={instant ? false : { opacity: 0, y: 8 }}
@@ -562,6 +691,7 @@ function ScreenStage({
           >
             {info}
           </motion.div>
+          )}
         </>
       )}
     </motion.div>
