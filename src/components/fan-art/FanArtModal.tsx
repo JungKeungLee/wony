@@ -122,7 +122,6 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
       else onNavigate(index + 1);
     }, TOUR_MS);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touring, index, arts, closing, onNavigate]);
 
   function handlePointerDown(e: React.PointerEvent) {

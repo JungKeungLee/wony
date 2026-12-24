@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { guardedFetch } from "./prodGuard";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -31,5 +32,7 @@ export function getMissingSupabaseEnvVars(): string[] {
  */
 export const supabase = createClient(
   supabaseUrl || "https://placeholder.supabase.co",
-  supabasePublishableKey || "placeholder-publishable-key"
+  supabasePublishableKey || "placeholder-publishable-key",
+  // 로컬·테스트 환경에서 운영 DB로 가는 쓰기(투표·등록·업로드)는 여기서 거부한다(prodGuard.ts).
+  { global: { fetch: guardedFetch } }
 );

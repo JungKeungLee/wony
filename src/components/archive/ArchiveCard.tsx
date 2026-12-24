@@ -42,7 +42,10 @@ export default function ArchiveCard({
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.7, ease: "easeOut" }}
-      className="flex flex-col gap-3 border-b border-white/10 py-5 sm:py-6">
+      // 성능: 화면 밖 카드는 배치·그리기를 건너뛴다(content-visibility). 116개 카드의 한글 글자 배치를 진입 때 한꺼번에
+      // 하지 않고 화면 가까이 올 때 하나씩 한다. 높이는 실측 중간값(모바일 460px, PC 270px)으로 자리만 잡고, 한 번 그려진 뒤에는
+      // 실제 높이를 기억한다(auto). 모양·애니메이션은 그대로다. 월 바로가기 때는 모두 그린다(ArchiveContent 참고).
+      className="flex flex-col gap-3 border-b border-white/10 py-5 [content-visibility:auto] [contain-intrinsic-size:auto_460px] [overflow-clip-margin:8px] sm:py-6 sm:[contain-intrinsic-size:auto_270px] [html[data-archive-full]_&]:[content-visibility:visible]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6">
         <div className="order-1 flex shrink-0 flex-col gap-1 sm:w-40 md:w-44">
           <span className="font-display text-sm tracking-[0.1em] text-star sm:text-base">

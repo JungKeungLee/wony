@@ -84,6 +84,33 @@ export default function FanArtGallery() {
   }
   const columnCount = useColumnCount();
   const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
+  // 성능: 감상 화면을 열거나 이전·다음으로 넘길 때마다(선택 번호만 바뀌어도) 작품 카드 수십 개가 다시 그려지지 않게
+  // 목록은 배치가 바뀔 때만 새로 만든다. 카드가 쓰는 함수는 상태 setter뿐이라 항상 같다.
+  const grid = useMemo(
+    () => (
+      // 작품 위 조명(카드 밖 20px까지 번짐)이 휴대폰에서 화면 옆으로 4px 삐져나가 가로로 흔들리지 않게 좌우만 자른다(가장자리는 거의 투명).
+      <div className="mx-auto flex max-w-6xl items-start gap-4 px-4 pb-16 pt-4 sm:gap-7 sm:px-6 lg:gap-9 [overflow-x:clip]">
+        {columns.map((column, c) => (
+          <div key={c} className="flex min-w-0 flex-1 flex-col gap-8 sm:gap-11">
+            {column.map(({ art, index: i }) => (
+              <FanArtCard
+                key={art.id}
+                art={art}
+                number={i + 1}
+                delay={c * 0.08}
+                loadPriority={i < EAGER_FAN_ART_COUNT ? "eager" : i < HIGH_PRIORITY_FAN_ART_COUNT ? "high" : "lazy"}
+                onOpen={(origin) => {
+                  setOpenOrigin(origin);
+                  setActiveIndex(i);
+                }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    ),
+    [columns]
+  );
 
   function handleFanArtDeleted(id: string) {
     setArts((prev) => prev.filter((a) => a.id !== id));
@@ -151,25 +178,7 @@ export default function FanArtGallery() {
 
   return (
     <>
-      <div className="mx-auto flex max-w-6xl items-start gap-4 px-4 pb-16 pt-4 sm:gap-7 sm:px-6 lg:gap-9">
-        {columns.map((column, c) => (
-          <div key={c} className="flex min-w-0 flex-1 flex-col gap-8 sm:gap-11">
-            {column.map(({ art, index: i }) => (
-              <FanArtCard
-                key={art.id}
-                art={art}
-                number={i + 1}
-                delay={c * 0.08}
-                loadPriority={i < EAGER_FAN_ART_COUNT ? "eager" : i < HIGH_PRIORITY_FAN_ART_COUNT ? "high" : "lazy"}
-                onOpen={(origin) => {
-                  setOpenOrigin(origin);
-                  setActiveIndex(i);
-                }}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
+      {grid}
 
       {/* 전시의 마지막. "모두의 별 보기"는 메뉴 상단(FanArtHero)으로 옮겼다. */}
       <div className="flex flex-col items-center gap-3 px-6 pb-32 text-center">

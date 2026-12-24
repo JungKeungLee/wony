@@ -34,7 +34,10 @@ export default function VideoCard({ video, delay = 0, onOpen }: VideoCardProps) 
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.8, ease: "easeOut", delay }}
-      className="group flex flex-col"
+      // 성능(모바일): 화면 밖 카드는 배치·그리기를 건너뛴다(content-visibility). 높이는 실측(390px 폭 290px)으로 자리만 잡고
+      // 한 번 그려진 뒤에는 실제 높이를 기억한다. 베젤 테두리 빛(ring)·호버 이동이 잘리지 않게 그리기 여유를 둔다.
+      // PC는 호버 조명이 카드 밖으로 번지므로 적용하지 않는다.
+      className="group flex flex-col max-sm:[content-visibility:auto] max-sm:[contain-intrinsic-size:auto_290px] max-sm:[overflow-clip-margin:8px]"
     >
       <button
         type="button"

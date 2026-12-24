@@ -85,7 +85,8 @@ export const TurnstileWidget = forwardRef<TurnstileHandle, TurnstileWidgetProps>
           sitekey: SITE_KEY,
           action,
           theme: "dark",
-          size: "flexible",
+          // flexible은 최소 300px - 그보다 좁은 화면(320px 휴대폰 등)에서는 화면 밖으로 밀려나므로 작은(compact) 모양을 쓴다.
+          size: containerRef.current.clientWidth < 300 ? "compact" : "flexible",
           language: "ko",
           callback: (token: string) => onTokenRef.current(token),
           "expired-callback": () => onTokenRef.current(null),

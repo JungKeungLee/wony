@@ -156,6 +156,23 @@ export default function ArchiveContent() {
     return map;
   }, [months]);
 
+  // 화면 밖 카드는 배치를 건너뛰어(ArchiveCard의 content-visibility) 실제 높이를 모른다. 월 바로가기로 멀리 뛰면
+  // 지나가는 카드들이 그려지며 높이가 바뀌어 목표 위치가 어긋나므로, 월 바로가기를 누르거나 그 주소로 들어오면
+  // 이동 전에(캡처 단계, 동기) 모든 카드를 그리게 한다 - 기존처럼 남은 달을 즉시 모두 그리는 것과 같은 동작이다.
+  useEffect(() => {
+    const root = document.documentElement;
+    const renderAll = () => (root.dataset.archiveFull = "1");
+    if (window.location.hash.startsWith("#month-")) renderAll();
+    const onClick = (event: MouseEvent) => {
+      if ((event.target as Element | null)?.closest?.('a[href^="#month-"]')) renderAll();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      delete root.dataset.archiveFull;
+    };
+  }, []);
+
   useEffect(() => {
     if (mountAllMonths) return;
     // 월 바로가기 클릭은 브라우저가 앵커로 이동하기 전에(캡처 단계) 아직 안 붙은 달을 동기적으로 모두 그린다.

@@ -242,6 +242,63 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
     return () => window.clearTimeout(timer);
   }, [burst, arts.length, instant]);
 
+  /** 별 칸 하나. 첫 작품(isFirstArt)만 터짐에 맞춰 떠오르고, 나머지는 묶음 투명도로 물러난다. */
+  function renderTile(tile: Tile, isFirstArt: boolean) {
+    const art = tile.artIndex !== null ? arts[tile.artIndex] : null;
+    const settledPose = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
+    const lifted = isFirstArt && burst;
+    const common = {
+      // 별가루는 날아오지 않고 제자리에서 밝아지기만 한다(움직이는 레이어 수를 줄인다).
+      initial: art ? tile.from : { x: 0, y: 0, scale: 1, rotate: 0, opacity: 0 },
+      animate: lifted ? { ...settledPose, scale: 1.25 } : settledPose,
+      transition: instant
+        ? { duration: 0 }
+        : lifted
+          ? { duration: 0.6, ease: "easeOut" as const }
+          : { duration: FLY_S, ease: EASE, delay: tile.delay },
+      style: { left: tile.left, top: tile.top, width: tile.size, height: tile.size, zIndex: lifted ? 2 : undefined },
+    };
+    if (!art) {
+      return (
+        <motion.span
+          key={tile.key}
+          aria-hidden
+          {...common}
+          className="pointer-events-none absolute bg-[radial-gradient(closest-side,rgba(255,236,196,0.5),rgba(255,226,170,0.12)_70%,transparent)]"
+        />
+      );
+    }
+    const thumb = getFanArtThumb(art.id);
+    return (
+      <motion.button
+        key={tile.key}
+        type="button"
+        aria-label={`팬아트 ${tile.artIndex! + 1}번 보기`}
+        data-mosaic-art={tile.artIndex!}
+        {...common}
+        whileHover={formed && !burst ? { scale: 1.12, zIndex: 2 } : undefined}
+        // 날아오는 동안은 그림자·테두리를 빼 그리는 비용을 줄이고, 다 모인 뒤에 붙인다.
+        className={`absolute overflow-hidden bg-[#0d0c12] ${formed ? "shadow-[0_4px_14px_-6px_rgba(0,0,0,0.9)] ring-1 ring-star/25" : ""}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- 목록용 경량 썸네일(없으면 원본)로 만드는 모자이크 칸 */}
+        <img src={thumb?.src ?? getFanArtImageUrl(art.image_path)} alt="" draggable={false} className="h-full w-full object-cover" />
+      </motion.button>
+    );
+  }
+
+  const firstTile = layout?.tiles.find((t) => t.artIndex === 0) ?? null;
+  // 첫 작품을 뺀 칸들은 터짐 때 다시 그리지 않는다(배치·다 모임이 바뀔 때만 새로 만든다).
+  const tileEls = useMemo(() => {
+    if (!layout) return null;
+    const rest = layout.tiles.filter((t) => t.artIndex !== 0);
+    return {
+      arts: rest.filter((t) => t.artIndex !== null).map((t) => renderTile(t, false)),
+      dust: rest.filter((t) => t.artIndex === null).map((t) => renderTile(t, false)),
+    };
+    // renderTile은 layout·arts·formed·instant만 쓴다(터짐 여부는 묶음 투명도로 처리).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, arts, formed, instant]);
+
   if (typeof document === "undefined") return null;
 
   return createPortal(
@@ -256,7 +313,12 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: fastExit ? 0.18 : 0.45 } }}
           transition={{ duration: instant ? 0 : 0.5 }}
-          onClick={onClose}
+          // 작품 칸을 누르면(다 모인 뒤) 그 작품부터 감상, 빈 곳을 누르면 닫기. 칸마다 처리기를 두지 않고 여기서 한 번에 처리한다.
+          onClick={(e) => {
+            const tileEl = (e.target as Element).closest<HTMLElement>("[data-mosaic-art]");
+            if (!tileEl) return onClose();
+            if (formed) onSelect(Number(tileEl.dataset.mosaicArt), tileEl.getBoundingClientRect());
+          }}
           className="fixed inset-0 z-[60] overflow-hidden bg-[#040407]/[0.97]"
         >
           {/* 다 모인 별 뒤로 번지는 빛 */}
@@ -311,63 +373,27 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
             </>
           )}
 
-          {layout.tiles.map((tile) => {
-            const art = tile.artIndex !== null ? arts[tile.artIndex] : null;
-            const isFirst = tile.artIndex === 0;
-            const settledPose = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
-            const common = {
-              // 별가루는 날아오지 않고 제자리에서 밝아지기만 한다(움직이는 레이어 수를 줄인다).
-              initial: art ? tile.from : { x: 0, y: 0, scale: 1, rotate: 0, opacity: 0 },
-              // 터질 때 첫 작품만 살짝 떠오르고 나머지는 물러난다.
-              animate: burst
-                ? isFirst
-                  ? { ...settledPose, scale: 1.25 }
-                  : { ...settledPose, opacity: art ? 0.3 : 0 }
-                : settledPose,
-              transition: instant
-                ? { duration: 0 }
-                : burst
-                  ? { duration: 0.6, ease: "easeOut" as const }
-                  : { duration: FLY_S, ease: EASE, delay: tile.delay },
-              style: { left: tile.left, top: tile.top, width: tile.size, height: tile.size, zIndex: burst && isFirst ? 2 : undefined },
-            };
-            if (!art) {
-              return (
-                <motion.span
-                  key={tile.key}
-                  aria-hidden
-                  {...common}
-                  className="pointer-events-none absolute bg-[radial-gradient(closest-side,rgba(255,236,196,0.5),rgba(255,226,170,0.12)_70%,transparent)]"
-                />
-              );
-            }
-            const thumb = getFanArtThumb(art.id);
-            return (
-              <motion.button
-                key={tile.key}
-                type="button"
-                aria-label={`팬아트 ${tile.artIndex! + 1}번 보기`}
-                data-mosaic-art={tile.artIndex!}
-                {...common}
-                whileHover={formed && !burst ? { scale: 1.12, zIndex: 2 } : undefined}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!formed) return;
-                  onSelect(tile.artIndex!, e.currentTarget.getBoundingClientRect());
-                }}
-                // 날아오는 동안은 그림자·테두리를 빼 그리는 비용을 줄이고, 다 모인 뒤에 붙인다.
-                className={`absolute overflow-hidden bg-[#0d0c12] ${formed ? "shadow-[0_4px_14px_-6px_rgba(0,0,0,0.9)] ring-1 ring-star/25" : ""}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- 목록용 경량 썸네일(없으면 원본)로 만드는 모자이크 칸 */}
-                <img
-                  src={thumb?.src ?? getFanArtImageUrl(art.image_path)}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
-              </motion.button>
-            );
-          })}
+          {/* 성능: 터질 때 작품·별가루 칸마다 애니메이션을 새로 시작하지 않고 두 묶음의 투명도만 바꾼다
+              (작품은 0.3, 별가루는 0으로 - 칸마다 하던 것과 같은 모습·같은 시간). 첫 작품만 따로 떠오른다.
+              터지는 동안에는 물러난 작품을 누르거나 호버하지 않게 한다(곧 첫 작품 감상으로 넘어간다). */}
+          <motion.div
+            className={`absolute inset-0 ${burst ? "pointer-events-none" : ""}`}
+            initial={false}
+            animate={{ opacity: burst ? 0.3 : 1 }}
+            transition={{ duration: instant ? 0 : 0.6, ease: "easeOut" }}
+          >
+            {tileEls?.arts}
+          </motion.div>
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            initial={false}
+            animate={{ opacity: burst ? 0 : 1 }}
+            transition={{ duration: instant ? 0 : 0.6, ease: "easeOut" }}
+          >
+            {tileEls?.dust}
+          </motion.div>
+          {firstTile && renderTile(firstTile, true)}
 
           <motion.div
             className="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2 px-6 text-center"
