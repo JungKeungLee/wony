@@ -57,6 +57,17 @@ const STAR_MENU_HREF: Record<StarId, string> = {
 
 type Point = { x: number; y: number };
 
+/** 검은 화면에 천천히 떠오르는 옅은 별가루 - 배경 그림 한 장(정적, 매 프레임 비용 없음). 위치는 고정 의사난수. */
+const INTRO_DUST = Array.from({ length: 56 }, (_, i) => {
+  const r = (n: number) => {
+    const v = Math.sin((i + 1) * n) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const size = r(3.1) < 0.18 ? 1.6 : 0.9;
+  const alpha = (0.25 + r(5.7) * 0.55).toFixed(2);
+  return `radial-gradient(${size}px ${size}px at ${(r(1.3) * 100).toFixed(2)}% ${(r(2.9) * 100).toFixed(2)}%, rgba(255,240,205,${alpha}), transparent)`;
+}).join(", ");
+
 /**
  * 조각이 날아갈 화면 좌표. 홈 조각은 메인의 수집용 다이아(이미 모았으면 로고)로,
  * 나머지는 PC에서는 각 메뉴, 모바일처럼 메뉴가 접혀 있으면 ≡ 메뉴 버튼으로 간다.
@@ -158,6 +169,17 @@ export default function MainStarIntro({ onDone }: MainStarIntroProps) {
         animate={{ opacity: phase === "split" ? 0 : 1 }}
         transition={{ duration: OVERLAY_FADE, ease: "easeOut" }}
       >
+        {/* 어둠에 눈이 익듯 별가루가 천천히 떠오르고, 문구 뒤로 아주 옅은 온기가 번진다(스토리·타이밍 그대로). */}
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: `radial-gradient(ellipse 46% 34% at 50% 50%, rgba(255,226,160,0.07), transparent 70%), ${INTRO_DUST}`,
+          }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 6, delay: 0.6, ease: "easeIn" }}
+        />
         <div aria-live="polite" className="absolute inset-0 flex items-center justify-center px-6 text-center">
           <AnimatePresence mode="wait">
             {caption !== null && (

@@ -60,7 +60,7 @@ export default function BestVideoAwardOverlay({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5, ease: "easeInOut" }}
-          className="fixed inset-0 z-[95] overflow-y-auto bg-bg"
+          className="fixed inset-0 z-[95] overflow-y-auto overflow-x-hidden bg-bg"
         >
           {/* 발표 도중 실수로 닫히지 않도록 아주 작고 옅게 - 기본 종료 방법은
               아래 시퀀스 끝의 [ VIDEO로 돌아가기 ] 버튼이다. */}

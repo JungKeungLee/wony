@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { fetchApprovedVideos } from "@/lib/videos";
 import type { VideoItem } from "@/lib/types";
 import { AWARDS_DATA } from "@/data/awards";
@@ -29,6 +30,9 @@ export default function AwardsExperience() {
   // "3위가 안 보이고 2위부터 보인다"는 문제가 있었다 - 오프닝이 완전히 사라진
   // 뒤에야 발표 시퀀스를 시작하도록 이 상태를 넘겨준다.
   const [openingDone, setOpeningDone] = useState(false);
+  // 다음 시상(BEST CONTENT 등)은 BEST VIDEO 1위 발표가 끝난 뒤에만 나타난다 - 발표 도중
+  // 화면 아래에 다음 상이 미리 보여 긴장감이 풀리던 문제.
+  const [videoDone, setVideoDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,11 +51,22 @@ export default function AwardsExperience() {
   }, []);
 
   return (
-    <main className="relative bg-bg">
+    // 배경색을 따로 칠하지 않아 다른 페이지와 같은 별빛(StarField)이 시상식 뒤에도 보인다.
+    <main className="relative overflow-x-clip">
       <AwardsOpening onComplete={() => setOpeningDone(true)} />
 
-      <BestVideoAward videos={videos} openingDone={openingDone} />
+      <BestVideoAward videos={videos} openingDone={openingDone} onCompleted={() => setVideoDone(true)} />
 
+      {videoDone && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 1.2 }}>
+          <motion.p
+            aria-hidden
+            animate={{ opacity: [0.25, 0.7, 0.25], y: [0, 4, 0] }}
+            transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+            className="text-center font-display text-[10px] tracking-[0.4em] text-star/70"
+          >
+            NEXT AWARD ✦
+          </motion.p>
       <AwardCategoryReveal
         category="BEST CONTENT OF THE YEAR"
         title={AWARDS_DATA.bestContent.title}
@@ -82,6 +97,8 @@ export default function AwardsExperience() {
       />
 
       <AwardsFinale />
+        </motion.div>
+      )}
     </main>
   );
 }

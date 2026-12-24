@@ -90,6 +90,57 @@ const THUMBNAIL_BORDER_BY_TIER: Record<RankTier, string> = {
   winner: "border-star shadow-[0_0_36px_rgba(255,230,167,0.25)]",
 };
 
+/** 순위가 올라갈수록 썸네일도 커진다 - 방송 화면(1920×1080)에서 3위부터 작아 보이지 않게. */
+const THUMBNAIL_WIDTH_BY_TIER: Record<RankTier, string> = {
+  calm: "max-w-md sm:max-w-xl",
+  strong: "max-w-md sm:max-w-2xl",
+  winner: "max-w-md sm:max-w-3xl",
+};
+
+/** 1위 발표 순간 한 번 퍼지는 금빛 입자(transform·opacity만 - 가볍다). 위치는 고정 의사난수. */
+const BURST = Array.from({ length: 36 }, (_, i) => {
+  const angle = (i / 36) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.25;
+  const dist = 330 + ((Math.sin(i * 78.233) * 43758.5453) % 1 + 1) % 1 * 340;
+  return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist * 0.55, size: i % 4 === 0 ? 9 : 4 + (i % 3) * 1.5, delay: (i % 4) * 0.04 };
+});
+
+function WinnerBurst() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-[42%] z-20 scale-[0.55] sm:scale-100">
+      {BURST.map((p, i) => (
+        <motion.span
+          key={i}
+          initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+          animate={{ x: p.x, y: p.y, opacity: [0, 1, 0], scale: [0.4, 1, 0.6] }}
+          transition={{ duration: 1.9, delay: p.delay, ease: [0.16, 0.8, 0.3, 1], times: [0, 0.25, 1] }}
+          className="absolute rounded-full bg-star shadow-[0_0_12px_3px_rgba(255,230,167,0.75)]"
+          style={{ width: p.size, height: p.size, marginLeft: -p.size / 2, marginTop: -p.size / 2 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** 1위 뒤에서 천천히 도는 옅은 빛줄기 + 금빛 후광(요소 두 개, 회전·투명도만). */
+function WinnerHalo() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-[42%] z-0 h-0 w-0">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.7 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1.2, ease: "easeOut" }}
+        className="absolute -left-[460px] -top-[340px] h-[680px] w-[920px] bg-[radial-gradient(ellipse_at_center,rgba(255,230,167,0.28),rgba(255,209,140,0.08)_42%,transparent_70%)]"
+      />
+      <motion.div
+        initial={{ opacity: 0, rotate: 0 }}
+        animate={{ opacity: 0.8, rotate: 360 }}
+        transition={{ opacity: { duration: 1.6, ease: "easeOut" }, rotate: { duration: 90, ease: "linear", repeat: Infinity } }}
+        className="absolute -left-[420px] -top-[420px] h-[840px] w-[840px] rounded-full bg-[repeating-conic-gradient(from_0deg,rgba(255,230,167,0.07)_0deg,transparent_6deg,transparent_22deg)] [mask-image:radial-gradient(circle,black_20%,transparent_68%)]"
+      />
+    </div>
+  );
+}
+
 const LABEL_CLASS_BY_TIER: Record<RankTier, string> = {
   calm: "text-xs text-star/75",
   strong: "text-sm text-star sm:text-base",
@@ -248,7 +299,7 @@ function VideoThumbnail({
     </>
   );
 
-  const className = `relative aspect-video w-full max-w-md overflow-hidden border bg-bg-soft ${THUMBNAIL_BORDER_BY_TIER[tier]}`;
+  const className = `relative aspect-video w-full ${THUMBNAIL_WIDTH_BY_TIER[tier]} overflow-hidden border bg-bg-soft ${THUMBNAIL_BORDER_BY_TIER[tier]}`;
 
   if (isClickable) {
     return (
@@ -284,7 +335,7 @@ function RankCard({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.98 }}
       transition={{ duration: 0.6, ease: "easeOut" }}
-      className="flex w-full flex-col items-center gap-4"
+      className="relative z-10 flex w-full flex-col items-center gap-4"
     >
       <span className={`font-display tracking-[0.3em] ${LABEL_CLASS_BY_TIER[tier]}`}>{label}</span>
       <VideoThumbnail video={video} tier={tier} onOpen={onOpen} />
@@ -303,9 +354,19 @@ function CountdownNumber({ value }: { value: "3" | "2" | "1" }) {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 1.15 }}
       transition={{ duration: 0.35, ease: "easeOut" }}
-      className="font-display text-6xl text-star drop-shadow-[0_0_18px_rgba(255,230,167,0.45)] sm:text-8xl"
+      className="relative flex items-center justify-center"
     >
-      {value}
+      {/* 숫자마다 한 번 퍼지는 가는 금빛 고리 - 심장 박동처럼 긴장감을 준다. */}
+      <motion.span
+        aria-hidden
+        initial={{ opacity: 0.7, scale: 0.7 }}
+        animate={{ opacity: 0, scale: 1.9 }}
+        transition={{ duration: 1.5, ease: "easeOut" }}
+        className="absolute h-28 w-28 rounded-full border border-star/60 sm:h-44 sm:w-44"
+      />
+      <span className="font-display text-6xl text-star drop-shadow-[0_0_18px_rgba(255,230,167,0.45)] sm:text-9xl">
+        {value}
+      </span>
     </motion.span>
   );
 }
@@ -404,7 +465,12 @@ export default function BestVideoAwardSequence({
     stage === "countdown-3" ? "3" : stage === "countdown-2" ? "2" : stage === "countdown-1" ? "1" : null;
 
   return (
-    <div className="relative flex w-full max-w-lg flex-col items-center gap-8 text-center">
+    <div className="relative flex w-full max-w-lg flex-col items-center gap-8 text-center sm:max-w-3xl">
+      {/* 무대 조명: 늘 위에서 은은하게 내려오고, 카운트다운 동안에는 어둠 속에서 가운데만 비춘다. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[85vh] bg-[radial-gradient(ellipse_38%_70%_at_50%_0%,rgba(255,230,167,0.09),transparent_72%)]"
+      />
       {/* dim 단계들에서 화면 전체가 살짝 어두워진다 - 불꽃놀이 같은 과한 연출
           없이, 다음 발표를 기다리는 긴장감을 표현하는 정도. */}
       <motion.div
@@ -412,6 +478,13 @@ export default function BestVideoAwardSequence({
         className="pointer-events-none fixed inset-0 z-30 bg-black"
         animate={{ opacity: isDimActive ? 0.4 : 0 }}
         transition={{ duration: 0.6, ease: "easeInOut" }}
+      />
+      <motion.div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-30 bg-[radial-gradient(ellipse_30%_42%_at_50%_50%,rgba(255,230,167,0.13),transparent_70%)]"
+        initial={false}
+        animate={{ opacity: isDimActive ? 1 : 0 }}
+        transition={{ duration: 0.9, ease: "easeInOut" }}
       />
 
       {/* 카운트다운이 끝난 직후 한 번, 어둠이 걷히며 은은한 금빛이 짧게 번진다
@@ -421,7 +494,7 @@ export default function BestVideoAwardSequence({
           <motion.div
             aria-hidden
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 0.55, 0] }}
+            animate={{ opacity: [0, 0.85, 0] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4, ease: "easeInOut" }}
             className="pointer-events-none fixed inset-0 z-30 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,230,167,0.35),transparent_65%)]"
@@ -544,8 +617,10 @@ export default function BestVideoAwardSequence({
                 key="first-reveal"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="flex w-full flex-col items-center gap-5"
+                className="relative flex w-full flex-col items-center gap-5"
               >
+                <WinnerHalo />
+                <WinnerBurst />
                 <RankCard
                   label="1ST PLACE"
                   video={first}
@@ -556,7 +631,7 @@ export default function BestVideoAwardSequence({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, delay: 0.3, ease: "easeOut" }}
-                  className="font-serif-kr text-sm italic text-star/80 sm:text-base"
+                  className="relative z-10 font-serif-kr text-sm italic text-star/80 sm:text-base"
                 >
                   2026년을 가장 빛낸 순간 ✦
                 </motion.p>

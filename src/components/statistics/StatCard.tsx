@@ -82,7 +82,18 @@ export default function StatCard({
               allowWrap ? "break-keep" : "whitespace-nowrap"
             }`}
           >
-            {formatted}
+            {allowWrap && formatted.includes(" ") ? (
+              // "3,341시간 55분 33초"가 카드 폭에 따라 아무 데서나 꺾이지 않게, 큰 단위는 크게·나머지는
+              // 한 줄 아래 작게 둔다(PC·모바일 모두 같은 모양).
+              <>
+                <span className="block">{formatted.slice(0, formatted.indexOf(" "))}</span>
+                <span className="mt-1 block text-[0.6em] tracking-wide text-text-soft">
+                  {formatted.slice(formatted.indexOf(" ") + 1)}
+                </span>
+              </>
+            ) : (
+              formatted
+            )}
           </p>
         )}
       </div>
