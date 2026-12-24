@@ -214,11 +214,20 @@ export default function FanArtStarMosaic({ arts, open, onClose, onSelect }: FanA
     onSelectRef.current = onSelect;
   });
 
-  // 다 모인 별을 잠시 보여준 뒤 금빛 터짐으로.
+  // 다 모인 별을 잠시 보여준 뒤 금빛 터짐으로. 기다리는 동안 첫 작품 원본을 미리 받아 디코딩해 두어,
+  // 터짐 직후 감상 화면이 열릴 때 큰 이미지 디코딩이 애니메이션과 겹치지 않게 한다.
   useEffect(() => {
     if (!formed || !layout) return;
+    if (arts[0]) {
+      const first = new Image();
+      first.decoding = "async";
+      first.src = getFanArtImageUrl(arts[0].image_path);
+      first.decode().catch(() => {});
+    }
     const timer = window.setTimeout(() => setBurstLayout(layout), HOLD_S * 1000);
     return () => window.clearTimeout(timer);
+    // arts는 열릴 때 기준(삭제로 바뀌어도 터짐 타이머를 다시 시작하지 않는다).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formed, layout]);
 
   // 터짐이 끝나면 첫 번째 작품을 별 속 자리에서 감상 화면으로 넘긴다(모션 줄이기면 바로).

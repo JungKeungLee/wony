@@ -29,7 +29,8 @@ function FilmFrame({
   active: boolean;
   onClick: () => void;
   label: string;
-  sub: string;
+  /** 칸 아래 작은 글씨(ALL의 전체 편수). 월 칸은 아래 월 제목에 번호가 있어 생략한다. */
+  sub?: string;
   empty?: boolean;
 }) {
   return (
@@ -44,7 +45,7 @@ function FilmFrame({
       }`}
     >
       <span className="font-display text-[11px] tracking-[0.15em]">{label}</span>
-      <span className={`font-display text-[9px] tracking-[0.2em] ${active ? "text-star/70" : "text-text-soft/40"}`}>{sub}</span>
+      {sub && <span className={`font-display text-[9px] tracking-[0.2em] ${active ? "text-star/70" : "text-text-soft/40"}`}>{sub}</span>}
     </button>
   );
 }
@@ -189,7 +190,6 @@ export default function VideoGrid() {
               active={selectedMonth === i + 1}
               onClick={() => selectMonth(i + 1)}
               label={label}
-              sub={String(i + 1).padStart(2, "0")}
               empty={!monthCounts.has(i + 1)}
             />
           ))}

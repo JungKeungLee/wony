@@ -112,11 +112,17 @@ export default function FanArtModal({ arts, index, origin = null, onClose, onNav
     }
   }, [index, arts]);
 
-  // 자동 감상: TOUR_MS마다 다음 작품으로(손으로 넘기면 시간이 다시 시작).
+  // 자동 감상: TOUR_MS마다 다음 작품으로(손으로 넘기면 시간이 다시 시작). 마지막 작품까지 보면
+  // 처음으로 돌아가지 않고 관람을 끝낸다(마지막 작품은 그대로 두고 전체화면만 빠져나온다).
   useEffect(() => {
     if (!touring || index === null || arts.length < 2 || closing) return;
-    const timer = window.setTimeout(() => onNavigate((index + 1) % arts.length), TOUR_MS);
+    const isLast = index === arts.length - 1;
+    const timer = window.setTimeout(() => {
+      if (isLast) stopTour();
+      else onNavigate(index + 1);
+    }, TOUR_MS);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touring, index, arts, closing, onNavigate]);
 
   function handlePointerDown(e: React.PointerEvent) {

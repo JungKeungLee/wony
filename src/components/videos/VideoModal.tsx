@@ -229,6 +229,12 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
 
     function handleKeyDown(e: KeyboardEvent) {
       if (index === null) return;
+      // 입력창·편집 영역을 쓰는 중이거나 한글 조합 중이면 F·화살표 단축키를 쓰지 않는다(Esc는 유지).
+      const t = e.target as HTMLElement | null;
+      const typing =
+        e.isComposing ||
+        (t !== null && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+      if (typing && e.key !== "Escape") return;
       if (e.key === "Escape") {
         // 전체화면 중의 Esc는 전체화면만 끈다(브라우저가 이미 끈 직후의 같은 Esc도 무시).
         if (fsMode !== "none" || currentFullscreenElement() || performance.now() - fsExitAtRef.current < 400) {
@@ -238,7 +244,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
         }
         closeModal();
       }
-      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
         if (fsMode === "none") enterFullscreen();
         else exitFullscreen();
       }
