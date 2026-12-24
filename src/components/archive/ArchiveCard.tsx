@@ -78,7 +78,7 @@ export default function ArchiveCard({
               {item.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="border border-white/15 px-2 py-0.5 text-[10px] tracking-[0.05em] text-text-soft"
+                  className="border border-star/20 px-2 py-0.5 text-[11px] tracking-[0.05em] text-text-soft"
                 >
                   {tag}
                 </span>

@@ -28,7 +28,7 @@ export default function ArchivePhotoSlot({
         onClick={onOpenPhoto}
         disabled={isUploading}
         aria-label={alt}
-        className="group relative block aspect-video w-full overflow-hidden border border-white/10 bg-bg-soft transition-colors hover:border-pink/40 disabled:cursor-not-allowed disabled:opacity-60 sm:w-[200px] md:w-[220px]"
+        className="group relative block aspect-video w-full overflow-hidden border border-white/10 bg-bg-soft shadow-[0_8px_12px_-6px_rgba(0,0,0,0.7)] outline outline-[3px] outline-[#efe6d2]/80 transition-colors hover:border-pink/40 disabled:cursor-not-allowed disabled:opacity-60 sm:w-[200px] md:w-[220px]"
       >
         <Image
           src={getArchiveImageUrl(image.image_path)}

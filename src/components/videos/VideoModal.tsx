@@ -333,7 +333,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
             animate={{ opacity: closing ? 0 : 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: instant ? 0 : closing ? RETURN_S : 0.45, ease: "easeInOut" }}
-            className="fixed inset-0 z-50 bg-[#030305]/[0.97]"
+            className="fixed inset-0 z-50 bg-[#030305]/[0.99]"
           />
         )}
       </AnimatePresence>
@@ -635,15 +635,22 @@ function ScreenStage({
                         alt=""
                         onError={() => setHasThumbError(true)}
                         className="h-full w-full object-cover"
-                        initial={instant ? false : { filter: "brightness(0.8)" }}
-                        animate={{ filter: lit || instant ? "brightness(1)" : "brightness(0.8)" }}
-                        transition={lightTransition}
+                        initial={instant ? false : { filter: "brightness(0.8)", scale: 1 }}
+                        // 플레이어가 준비되는 동안 포스터가 아주 천천히 다가온다(켄 번스) - 로딩 대기가 멈춤이 아니라 연출로 보이게.
+                        animate={{
+                          filter: lit || instant ? "brightness(1)" : "brightness(0.8)",
+                          scale: lit && !lowPower ? 1.06 : 1,
+                        }}
+                        transition={{
+                          filter: lightTransition,
+                          scale: lit && !lowPower ? { duration: 9, ease: "linear" } : { duration: 0.2 },
+                        }}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-3xl text-star/40">▶</div>
                     )}
                     {settled && !closing && !instant && (
-                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 animate-pulse font-display text-[10px] tracking-[0.35em] text-text/60">
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 animate-pulse font-display text-[10px] tracking-[0.35em] text-text/70 [text-shadow:0_1px_6px_rgba(0,0,0,0.8)] sm:bottom-5 sm:text-[11px]">
                         NOW LOADING
                       </span>
                     )}

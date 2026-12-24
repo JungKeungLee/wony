@@ -12,6 +12,8 @@ import EndingStarConvergence, { CONVERGENCE_TOTAL_MS } from "./EndingStarConverg
 
 /** BGM이 이 시간(ms)에 걸쳐 서서히 무음이 된 뒤 멈춘다. */
 const BGM_FADE_MS = 2000;
+/** 재생 중 입력이 없으면 이 시간 뒤 볼륨 버튼이 사라진다. */
+const CONTROLS_IDLE_MS = 2500;
 const DEFAULT_ENDING_VOLUME = 0.5;
 /** 영상 종료 후 오버레이가 사라지는 fade-out 시간(초) - 검은 화면 없이 이 시간
  * 동안 서서히 투명해지면서 뒤에 있던 SURPRISE 페이지가 다시 드러난다. */
@@ -109,6 +111,8 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
     !prefersReducedMotion && !convergenceDone && (stage === "holding" || stage === "playing");
   const [volume, setVolume] = useState(DEFAULT_ENDING_VOLUME);
   const [volumeOpen, setVolumeOpen] = useState(false);
+  /** 재생 중 마우스가 잠시 멈추면 볼륨 버튼을 숨긴다 - 방송 화면에 영상만 남게(움직이면 다시 보인다). */
+  const [controlsIdle, setControlsIdle] = useState(false);
   const volumeButtonRef = useRef<HTMLButtonElement>(null);
   const hasTriggeredRef = useRef(false);
   /** canplay 등 이벤트 핸들러에서 "지금 재생해도 되는 단계인지"를 확인하기 위한 ref -
@@ -484,6 +488,25 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
     setStage("finished");
   }
 
+  useEffect(() => {
+    if (stage !== "playing") return;
+    let timer = window.setTimeout(() => setControlsIdle(true), CONTROLS_IDLE_MS);
+    const wake = () => {
+      setControlsIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setControlsIdle(true), CONTROLS_IDLE_MS);
+    };
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+    };
+  }, [stage]);
+
   // 오버레이는 처음부터 마운트돼 있지만(영상 미리 받기), 보이는 건 기존과 같은 구간뿐이다:
   // playing에서 1.2초 fade-in, finished에서 1.8초 fade-out 후 다시 완전히 숨긴다.
   const overlayVisible = stage === "playing" || (stage === "finished" && !exitDone);
@@ -527,7 +550,11 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
         className="max-h-[100vh] max-w-full object-contain"
       />
       {stage === "playing" && !needsManualStart && (
-        <div className="absolute bottom-6 right-5 rounded-full bg-black/75 px-3 text-white">
+        <div
+          className={`absolute bottom-6 right-5 rounded-full bg-black/75 px-3 text-white transition-opacity duration-700 focus-within:opacity-100 ${
+            controlsIdle && !volumeOpen ? "opacity-0" : "opacity-100"
+          }`}
+        >
           <button
             ref={volumeButtonRef}
             type="button"

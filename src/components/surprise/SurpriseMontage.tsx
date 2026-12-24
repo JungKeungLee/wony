@@ -91,6 +91,14 @@ export default function SurpriseMontage({ onComplete }: SurpriseMontageProps) {
     return () => clearTimeout(timer);
   }, [phase, photos, index, holdMs]);
 
+  // 다음 사진을 미리 받아 둔다 - 크로스페이드가 아직 안 받은 빈 사진으로 넘어가지 않게(이미지는 최적화 없이 원본 주소를 쓴다).
+  useEffect(() => {
+    const next = photos?.[index + 1];
+    if (!next) return;
+    const img = new window.Image();
+    img.src = getTimelineImageUrl(next.image_path);
+  }, [photos, index]);
+
   // 마지막 문구를 잠시 보여준 뒤 완료.
   useEffect(() => {
     if (phase !== "closing") return;
@@ -115,22 +123,42 @@ export default function SurpriseMontage({ onComplete }: SurpriseMontageProps) {
     <div className="fixed inset-0 z-[65] flex flex-col items-center justify-center gap-6 bg-bg px-6 text-center">
       <AnimatePresence mode="wait">
         {phase === "photos" && current && (
+          // 사진 틀은 그대로 두고 안에서 사진끼리 겹쳐 바뀐다(크로스페이드) - 사진 사이에 빈 검은 화면이 생기지 않는다.
           <motion.div
-            key={current.id}
+            key="photos"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: fadeMs / 1000, ease: "easeInOut" }}
-            className="relative aspect-[4/3] w-full max-w-md overflow-hidden border border-white/10"
+            className="relative aspect-[4/3] w-full max-w-md overflow-hidden border border-white/10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] lg:max-w-2xl"
           >
-            <Image
-              src={getTimelineImageUrl(current.image_path)}
-              alt=""
-              fill
-              sizes="(max-width: 640px) 90vw, 448px"
-              className="object-cover"
-              priority
-            />
+            <AnimatePresence initial={false}>
+              <motion.div
+                key={current.id}
+                className="absolute inset-0"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: fadeMs / 1000, ease: "easeInOut" }}
+              >
+                {/* 사진마다 아주 천천히 다가가는 움직임(켄 번스) - transform 하나라 가볍다. */}
+                <motion.div
+                  className="absolute inset-0"
+                  initial={{ scale: 1 }}
+                  animate={{ scale: prefersReducedMotion ? 1 : 1.06 }}
+                  transition={{ duration: (holdMs + fadeMs * 2) / 1000, ease: "linear" }}
+                >
+                  <Image
+                    src={getTimelineImageUrl(current.image_path)}
+                    alt=""
+                    fill
+                    sizes="(max-width: 640px) 90vw, (max-width: 1024px) 448px, 672px"
+                    className="object-cover"
+                    priority
+                  />
+                </motion.div>
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         )}
 

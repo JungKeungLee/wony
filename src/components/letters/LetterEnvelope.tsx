@@ -30,11 +30,11 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 
   return (
     <div className="flex flex-col items-center gap-5">
-      <div className="relative aspect-[16/10] w-[min(74vw,300px)] sm:w-[380px]" style={{ perspective: 900 }}>
+      <div className="relative aspect-[16/10] w-[min(74vw,300px)] sm:w-[420px] lg:w-[500px]" style={{ perspective: 900 }}>
         {/* 조명 - 위에서 봉투로 떨어지는 촛불빛 같은 따뜻한 빛과 바닥에 지는 타원 그림자. 둘 다 정지 그라데이션이다. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -inset-x-[45%] -top-[95%] bottom-[-35%] -z-10 bg-[radial-gradient(ellipse_50%_55%_at_50%_58%,rgba(255,214,160,0.13)_0%,rgba(255,214,160,0.06)_45%,transparent_75%)]"
+          className="pointer-events-none absolute -inset-x-[45%] -top-[95%] bottom-[-35%] -z-10 bg-[radial-gradient(ellipse_50%_55%_at_50%_58%,rgba(255,214,160,0.19)_0%,rgba(255,214,160,0.08)_45%,transparent_75%)]"
         />
         <div
           aria-hidden
@@ -83,7 +83,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 
           <div
             aria-hidden
-            className="paper-grain pointer-events-none absolute inset-0 z-[2] rounded-[3px] shadow-[inset_0_0_28px_rgba(110,80,35,0.20)]"
+            className="paper-grain pointer-events-none absolute inset-0 z-[2] rounded-[3px] shadow-[inset_0_0_28px_rgba(110,80,35,0.20),inset_0_-3px_8px_rgba(110,80,35,0.22),inset_1px_0_0_rgba(255,248,230,0.45),inset_-1px_0_0_rgba(255,248,230,0.3)]"
             style={{ clipPath: "polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%)" }}
           />
           {/* 봉인된 동안 덮개 끝 아래에 지는 얇은 그림자 - 덮개가 종이 한 장 두께로 떠 보이게 한다. */}
@@ -109,6 +109,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
             className="absolute inset-x-0 top-0 z-[3] h-[56%] bg-[linear-gradient(180deg,#e9dbb8_0%,#dcc79c_70%,#d2bb8c_100%)]"
           >
             <div aria-hidden className="paper-grain absolute inset-0" />
+            <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,250,232,0.38)_0%,rgba(255,250,232,0.08)_38%,transparent_60%)]" />
           </motion.div>
 
           {/* 밀랍 봉인 - 클릭/탭하면 개봉이 시작되고, 개봉 순간 부서지듯 사라진다. */}
@@ -121,6 +122,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
               whileTap={reducedMotion ? undefined : { scale: 0.94 }}
               className={`${SEAL_CLASS} cursor-pointer outline-none ring-pink/70 focus-visible:ring-2`}
             >
+              <span aria-hidden className="pointer-events-none absolute -inset-[45%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(255,190,170,0.28)_0%,rgba(255,200,160,0.10)_40%,transparent_68%)]" />
               <SealFace />
               {!reducedMotion && (
                 <motion.span
@@ -148,7 +150,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 
       <p
         aria-live="polite"
-        className={`font-serif-kr text-sm text-text-soft transition-opacity duration-300 sm:text-base ${
+        className={`font-serif-kr text-sm tracking-wide text-text/80 transition-opacity duration-300 sm:text-base lg:text-lg ${
           isSealed ? "opacity-100" : "opacity-0"
         }`}
       >
@@ -159,7 +161,7 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
 }
 
 const SEAL_CLASS =
-  "absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-20 sm:w-20";
+  "absolute left-1/2 top-[56%] z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full sm:h-20 sm:w-20 lg:h-24 lg:w-24";
 
 /** 밀랍 가장자리 - 완전한 원 대신 녹아 퍼진 듯 살짝 울퉁불퉁한 윤곽(고정값이라 렌더마다 같다). */
 const SEAL_EDGE = (() => {

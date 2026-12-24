@@ -118,7 +118,7 @@ export default function ArchiveMemoryNote({ comment, onSave, onDelete }: Archive
         </form>
       ) : comment ? (
         <div className="flex flex-col gap-2">
-          <p className="font-serif-kr whitespace-pre-wrap break-keep [overflow-wrap:anywhere] text-sm leading-relaxed text-text-soft">
+          <p className="font-serif-kr whitespace-pre-wrap break-keep [overflow-wrap:anywhere] text-[15px] leading-[1.85] text-text/80 sm:text-base">
             {comment.comment}
           </p>
           {deleteError && <p className="text-xs text-pink">{deleteError}</p>}

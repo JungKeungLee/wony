@@ -177,7 +177,8 @@ export default function Footer() {
               const rect = e.currentTarget.getBoundingClientRect();
               setLightOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
             }}
-            className="mt-2 border border-star/30 px-5 py-2 text-[11px] tracking-[0.2em] text-star/80 transition-colors hover:border-star hover:text-star"
+            // 별 7개를 모은 사람에게만 열리는 문 - 은은한 금빛이 천천히 숨 쉬듯 번진다(box-shadow 하나의 CSS 애니메이션).
+            className="final-page-door mt-2 border border-star/45 px-6 py-2.5 text-xs tracking-[0.25em] text-star transition-colors hover:border-star hover:text-star sm:text-[13px]"
           >
             [ THE FINAL PAGE ]
           </Link>

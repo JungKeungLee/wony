@@ -11,6 +11,14 @@ import BestVideoAward from "./BestVideoAward";
 import AwardCategoryReveal from "./AwardCategoryReveal";
 import AwardsFinale from "./AwardsFinale";
 
+/** 발표 순서. 수상작이 확정(confirmed)된 부문만 화면에 나온다(src/data/awards.ts). */
+const CATEGORIES = [
+  { key: "bestContent", category: "BEST CONTENT OF THE YEAR", mood: "elegant" },
+  { key: "bestGame", category: "BEST GAME OF THE YEAR", mood: "playful" },
+  { key: "bestCollab", category: "BEST COLLAB OF THE YEAR", mood: "warm" },
+  { key: "legendaryMoment", category: "LEGENDARY MOMENT", mood: "emotional" },
+] as const;
+
 /**
  * WONY AWARDS 2026 프로토타입. 다른 페이지와 최대한 얽히지 않도록 이 파일 하나가
  * 전체 순서를 조립한다 - 나중에 이 기능을 쓰지 않기로 하면 src/app/awards,
@@ -50,6 +58,22 @@ export default function AwardsExperience() {
     };
   }, []);
 
+  const firstCategory = CATEGORIES.find((c) => AWARDS_DATA[c.key].confirmed)?.key;
+  const renderCategory = (c: (typeof CATEGORIES)[number]) => {
+    const winner = AWARDS_DATA[c.key];
+    if (!winner.confirmed) return null;
+    return (
+      <AwardCategoryReveal
+        key={c.key}
+        category={c.category}
+        title={winner.title}
+        description={winner.description}
+        showNextAwardIntro={c.key === firstCategory}
+        mood={c.mood}
+      />
+    );
+  };
+
   return (
     // 배경색을 따로 칠하지 않아 다른 페이지와 같은 별빛(StarField)이 시상식 뒤에도 보인다.
     <main className="relative overflow-x-clip">
@@ -59,44 +83,24 @@ export default function AwardsExperience() {
 
       {videoDone && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 1.2 }}>
-          <motion.p
-            aria-hidden
-            animate={{ opacity: [0.25, 0.7, 0.25], y: [0, 4, 0] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-            className="text-center font-display text-[10px] tracking-[0.4em] text-star/70"
-          >
-            NEXT AWARD ✦
-          </motion.p>
-      <AwardCategoryReveal
-        category="BEST CONTENT OF THE YEAR"
-        title={AWARDS_DATA.bestContent.title}
-        description={AWARDS_DATA.bestContent.description}
-        showNextAwardIntro
-        mood="elegant"
-      />
-      <AwardCategoryReveal
-        category="BEST GAME OF THE YEAR"
-        title={AWARDS_DATA.bestGame.title}
-        description={AWARDS_DATA.bestGame.description}
-        mood="playful"
-      />
+          {/* 수상작이 확정된(confirmed) 부문만 발표한다 - 예시 문구가 방송 화면에 나오지 않게. */}
+          {firstCategory && (
+            <motion.p
+              aria-hidden
+              animate={{ opacity: [0.25, 0.7, 0.25], y: [0, 4, 0] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+              className="text-center font-display text-[10px] tracking-[0.4em] text-star/70"
+            >
+              NEXT AWARD ✦
+            </motion.p>
+          )}
+          {CATEGORIES.slice(0, 2).map((c) => renderCategory(c))}
 
-      <ChapterNote lines={["어떤 순간은 웃음으로,", "어떤 순간은 추억으로 남았습니다."]} />
+          <ChapterNote lines={["어떤 순간은 웃음으로,", "어떤 순간은 추억으로 남았습니다."]} />
 
-      <AwardCategoryReveal
-        category="BEST COLLAB OF THE YEAR"
-        title={AWARDS_DATA.bestCollab.title}
-        description={AWARDS_DATA.bestCollab.description}
-        mood="warm"
-      />
-      <AwardCategoryReveal
-        category="LEGENDARY MOMENT"
-        title={AWARDS_DATA.legendaryMoment.title}
-        description={AWARDS_DATA.legendaryMoment.description}
-        mood="emotional"
-      />
+          {CATEGORIES.slice(2).map((c) => renderCategory(c))}
 
-      <AwardsFinale />
+          <AwardsFinale />
         </motion.div>
       )}
     </main>

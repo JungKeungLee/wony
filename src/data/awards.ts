@@ -3,6 +3,8 @@ export interface AwardWinner {
   title: string;
   /** 수상 이유를 짧게 설명하는 한두 줄. */
   description: string;
+  /** 수상작이 확정됐는지. false인 부문은 시상식 화면에 나오지 않는다(예시 문구가 방송에 노출되지 않게). */
+  confirmed: boolean;
 }
 
 /**
@@ -33,17 +35,21 @@ export const AWARDS_DATA: AwardsData = {
   bestContent: {
     title: "콘텐츠 제목",
     description: "2026년,\n워냥이들과 함께 가장 많이 웃었던 순간.",
+    confirmed: false,
   },
   bestGame: {
     title: "게임명",
     description: "짧은 설명 한 줄.",
+    confirmed: false,
   },
   bestCollab: {
     title: "합방 제목",
     description: "함께해서 더 즐거웠던 순간.",
+    confirmed: false,
   },
   legendaryMoment: {
     title: "2026년의 특별한 장면",
     description: "2026년을 이야기할 때\n빼놓을 수 없는 한 장면.",
+    confirmed: false,
   },
 };

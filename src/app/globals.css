@@ -192,3 +192,15 @@ html[data-stage][data-cursor-idle] {
 }
 .group:hover .letter-seal { background-position: -120% 0, 0 0; }
 @media (prefers-reduced-motion: reduce) { .letter-seal { transition: none; } }
+
+/* [ THE FINAL PAGE ] - 금빛이 천천히 숨 쉬듯 번진다. 모션 줄이기면 정지된 은은한 빛만 남긴다. */
+.final-page-door {
+  box-shadow: 0 0 18px rgba(255, 220, 150, 0.18), inset 0 0 12px rgba(255, 220, 150, 0.08);
+  animation: final-page-door-breathe 3.2s ease-in-out infinite;
+}
+@keyframes final-page-door-breathe {
+  50% { box-shadow: 0 0 34px rgba(255, 220, 150, 0.42), inset 0 0 18px rgba(255, 220, 150, 0.16); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .final-page-door { animation: none; }
+}

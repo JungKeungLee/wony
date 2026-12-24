@@ -357,7 +357,7 @@ export default function LetterModal({
               transition={{ layout: { duration: 0.4, ease: "easeOut" } }}
               onClick={(e) => e.stopPropagation()}
               style={{ perspective: 800 }}
-              className="relative w-[92vw] max-w-md sm:max-w-lg"
+              className="relative w-[92vw] max-w-md sm:max-w-lg lg:max-w-xl"
             >
               <div className="relative overflow-hidden rounded-[3px] bg-[linear-gradient(172deg,#d9c497_0%,#cdb583_100%)] shadow-[0_30px_80px_rgba(0,0,0,0.62),0_0_0_1px_rgba(120,92,50,0.35)]">
                 {/* 봉투 flap - transformOrigin: top, subtle rotateX */}
@@ -562,7 +562,7 @@ export default function LetterModal({
                             <span aria-hidden className="mt-3 block h-px w-10 bg-[#c4ab80]" />
 
                             {/* 한글은 단어 단위로 줄바꿈(break-keep)하되, 띄어쓰기 없이 아주 긴 글자열은 칸 안에서 끊는다. */}
-                            <p className="font-serif-kr mt-7 whitespace-pre-wrap break-keep text-[16px] leading-[1.95] text-[#36281a] [overflow-wrap:anywhere] sm:text-[17px]">
+                            <p className="font-serif-kr mt-7 whitespace-pre-wrap break-keep text-[16px] leading-[1.95] text-[#36281a] [overflow-wrap:anywhere] sm:text-[17px] lg:text-[18px]">
                               {letter.content}
                             </p>
 
