@@ -60,6 +60,25 @@ export default function SurpriseExperience() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [stageMode, showControl, toggleHold]);
 
+  // 메시지 연출 중 휠·터치·스크롤 키로 직접 움직이면 연출도 멈춘다 - 연출이 끝났다고 자동 스크롤이 저절로
+  // 다시 움직이지 않고, 스페이스나 재생 버튼으로만 이어진다(연출 밖의 직접 스크롤은 useAutoScroll이 같은 방식으로 멈춘다).
+  useEffect(() => {
+    if (!messageShowActive) return;
+    const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
+    function hold(e: Event) {
+      if (e instanceof KeyboardEvent && !scrollKeys.includes(e.key)) return;
+      setMessageShowHeld(true);
+    }
+    window.addEventListener("wheel", hold, { passive: true });
+    window.addEventListener("touchmove", hold, { passive: true });
+    window.addEventListener("keydown", hold);
+    return () => {
+      window.removeEventListener("wheel", hold);
+      window.removeEventListener("touchmove", hold);
+      window.removeEventListener("keydown", hold);
+    };
+  }, [messageShowActive]);
+
   // /surprise에 새로 진입할 때는 반드시 맨 처음(Opening/Intro)부터 시작해야 한다.
   // 브라우저나 Next.js router가 이 경로의 이전 스크롤 위치(예: 이전에 마지막
   // 구간까지 내려갔던 위치)를 복원해버리면, 마운트 직후 "See you in 2027 ✦"가
