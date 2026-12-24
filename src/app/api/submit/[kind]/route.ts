@@ -1,7 +1,7 @@
 import { SUBMIT_KINDS, type SubmitKind } from "@/lib/apiPaths";
 import { ApiError, assertSameOrigin, errorResponse, jsonResponse } from "@/server/http";
 import { submitFanArt, submitLetter, submitVideo } from "@/server/submitHandlers";
-import { assertNoLocalProdWrite } from "@/server/supabaseAdmin";
+import { assertNoNonProdWrite } from "@/server/supabaseAdmin";
 
 /**
  * 방문자 등록 API - /api/submit/{letter | fan-art | video}
@@ -20,7 +20,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/submit/[kin
     kind = (await ctx.params).kind;
     if (!(SUBMIT_KINDS as readonly string[]).includes(kind)) throw new ApiError(404, "not-found", "없는 요청입니다.");
     assertSameOrigin(request);
-    assertNoLocalProdWrite(request);
+    assertNoNonProdWrite(request);
     return jsonResponse(await HANDLERS[kind as SubmitKind](request));
   } catch (err) {
     return errorResponse(err, `submit ${kind}`);

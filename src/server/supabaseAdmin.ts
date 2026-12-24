@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "./http";
-import { isBlockedLocalProdWrite, LOCAL_PROD_WRITE_BLOCKED } from "@/lib/prodGuard";
+import { isBlockedNonProdWrite, NON_PROD_WRITE_BLOCKED } from "@/lib/prodGuard";
 
 /**
  * 서버 전용 Supabase 클라이언트 - Cloudflare Secret SUPABASE_SECRET_KEY로만 만든다.
@@ -24,13 +24,13 @@ function adminTargetUrl(): string | undefined {
 }
 
 /**
- * 사이트가 로컬·사설망 주소에서 열려 있으면 운영 DB로 가는 쓰기 요청을 처리 전에 거부한다(prodGuard.ts).
+ * 사이트 주소가 운영 주소가 아니면(로컬·미리보기 URL·테스트 도메인) 운영 DB로 가는 쓰기 요청을 처리 전에 거부한다(prodGuard.ts).
  * 등록·관리자 API의 쓰기 진입점에서 가장 먼저 부른다. 로그인 확인 같은 읽기(GET)는 그대로 둔다.
  */
-export function assertNoLocalProdWrite(request: Request): void {
+export function assertNoNonProdWrite(request: Request): void {
   const target = adminTargetUrl();
-  if (target && isBlockedLocalProdWrite(new URL(request.url).hostname, target, request.method)) {
-    throw new ApiError(403, "local-prod-write-blocked", LOCAL_PROD_WRITE_BLOCKED);
+  if (target && isBlockedNonProdWrite(new URL(request.url).hostname, target, request.method)) {
+    throw new ApiError(403, "non-prod-write-blocked", NON_PROD_WRITE_BLOCKED);
   }
 }
 

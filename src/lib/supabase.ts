@@ -33,6 +33,6 @@ export function getMissingSupabaseEnvVars(): string[] {
 export const supabase = createClient(
   supabaseUrl || "https://placeholder.supabase.co",
   supabasePublishableKey || "placeholder-publishable-key",
-  // 로컬·테스트 환경에서 운영 DB로 가는 쓰기(투표·등록·업로드)는 여기서 거부한다(prodGuard.ts).
+  // 운영 사이트 주소가 아니면(로컬·미리보기 URL·테스트 도메인) 운영 DB로 가는 쓰기(투표·등록·업로드)는 여기서 거부한다(prodGuard.ts).
   { global: { fetch: guardedFetch } }
 );

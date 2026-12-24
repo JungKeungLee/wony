@@ -14,7 +14,7 @@ import {
   enforceRateLimit,
   recordLoginFailure,
 } from "@/server/rateLimit";
-import { assertNoLocalProdWrite } from "@/server/supabaseAdmin";
+import { assertNoNonProdWrite } from "@/server/supabaseAdmin";
 
 /**
  * 관리자 서버 API - /api/admin/{op}
@@ -67,7 +67,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/admin/[op]"
 
     const handler = ADMIN_WRITE_HANDLERS[op];
     if (!handler) throw new ApiError(405, "method-not-allowed", "허용되지 않은 요청입니다.");
-    assertNoLocalProdWrite(request); // 로컬·테스트 환경에서는 운영 DB 쓰기를 거부한다
+    assertNoNonProdWrite(request); // 운영 주소가 아니면(로컬·미리보기·테스트 도메인) 운영 DB 쓰기를 거부한다
     await requireAdmin(request);
     await enforceRateLimit("admin", ip);
     return jsonResponse(await handler(request));
