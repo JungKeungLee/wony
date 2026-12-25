@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HiddenStar from "@/components/effects/HiddenStar";
+import SubmissionGate from "@/components/ui/SubmissionGate";
 
 export default function LettersHero() {
   return (
@@ -16,12 +17,14 @@ export default function LettersHero() {
         <br />
         워니에게 전하고 싶었던 이야기
       </p>
-      <Link
-        href="/letters/write"
-        className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-      >
-        편지 쓰기
-      </Link>
+      <SubmissionGate>
+        <Link
+          href="/letters/write"
+          className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+        >
+          편지 쓰기
+        </Link>
+      </SubmissionGate>
     </section>
   );
 }

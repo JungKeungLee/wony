@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { VIDEO_VOTING_ENABLED } from "@/lib/constants";
+import { useVoteClosed } from "@/lib/useParticipation";
+import SubmissionGate from "@/components/ui/SubmissionGate";
 
 export default function VideosHero() {
   const { isContributeMode } = useSiteMode();
+  const voteClosed = useVoteClosed();
 
   return (
     <section className="relative flex break-keep flex-col items-center gap-6 px-6 pb-14 pt-32 text-center sm:pt-40">
@@ -21,7 +24,7 @@ export default function VideosHero() {
         다시 보고 싶은 영상이나
         <br />
         기억에 남았던 장면이 있다면 남겨주세요.
-        {VIDEO_VOTING_ENABLED && (
+        {VIDEO_VOTING_ENABLED && !voteClosed && (
           <>
             <br />
             영상마다 마음에 드는 만큼
@@ -34,12 +37,14 @@ export default function VideosHero() {
           등록 버튼 자체를 보여주지 않는다(같은 이유로 /videos/write 라우트도
           CONTRIBUTE_ALLOWED_PATHS에서 막혀 있다). */}
       {!isContributeMode && (
-        <Link
-          href="/videos/write"
-          className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-        >
-          [ + 영상 남기기 ]
-        </Link>
+        <SubmissionGate>
+          <Link
+            href="/videos/write"
+            className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+          >
+            [ + 영상 남기기 ]
+          </Link>
+        </SubmissionGate>
       )}
     </section>
   );

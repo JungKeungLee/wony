@@ -1,5 +1,6 @@
 import type { FooterLink, NavItem } from "./types";
 import { getBaseSiteMode } from "./siteMode";
+import { SUBMISSIONS_CLOSE_MS } from "./launchSchedule";
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "HOME", href: "/" },
@@ -83,8 +84,8 @@ export const CONTRIBUTE_DEADLINE = {
 export const VIDEO_VOTING_ENABLED =
   getBaseSiteMode() === "contribute" && process.env.NEXT_PUBLIC_VIDEO_VOTING_ENABLED !== "false";
 
-/** 영상 투표 마감(2026-12-30 23:59:59 KST). 이 시각이 지나면 투표 버튼을 숨기고 투표 요청도 보내지 않는다. */
-export const VIDEO_VOTE_DEADLINE_MS = Date.parse("2026-12-30T23:59:59+09:00");
+/** 영상 투표 마감(2026-12-28 23:59:59 KST, 등록 마감과 같음). 이 시각이 지나면 투표 버튼을 숨기고 투표 요청도 보내지 않는다. */
+export const VIDEO_VOTE_DEADLINE_MS = SUBMISSIONS_CLOSE_MS;
 
 export function isVideoVoteClosed(now: number = Date.now()): boolean {
   return now > VIDEO_VOTE_DEADLINE_MS;

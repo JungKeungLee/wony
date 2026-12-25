@@ -11,6 +11,7 @@ import VideoCard from "./VideoCard";
 import VideoModal from "./VideoModal";
 import BestClipsSection from "./BestClipsSection";
 import StatusToast from "@/components/ui/StatusToast";
+import SubmissionGate from "@/components/ui/SubmissionGate";
 import ChapterNote from "@/components/narrative/ChapterNote";
 
 type Status = "loading" | "success" | "error";
@@ -165,12 +166,14 @@ export default function VideoGrid() {
           )}
         </p>
         {!isContributeMode && (
-          <Link
-            href="/videos/write"
-            className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-          >
-            [ 영상 등록하기 ]
-          </Link>
+          <SubmissionGate>
+            <Link
+              href="/videos/write"
+              className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+            >
+              [ 영상 등록하기 ]
+            </Link>
+          </SubmissionGate>
         )}
       </div>
     );

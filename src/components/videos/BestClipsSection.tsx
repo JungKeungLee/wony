@@ -8,6 +8,8 @@ import HiddenStar from "@/components/effects/HiddenStar";
 import { useSiteMode } from "@/context/SiteModeContext";
 import BestVideoAwardOverlay from "@/components/awards/BestVideoAwardOverlay";
 import { pickRankedVideos } from "@/components/awards/rankedVideos";
+import { AWARDS_TEST_MODE } from "@/data/awards";
+import { useAwardRanksVisible } from "@/lib/useParticipation";
 
 interface RankedClip {
   rank: 1 | 2 | 3;
@@ -35,6 +37,8 @@ export default function BestClipsSection({
   // best_rank 데이터가 있어도 "2026 BEST CLIPS 선정 중"만 보여준다 - 결과를
   // 발표로 먼저 확인하기 전에 카드로 미리 노출되면 안 되기 때문이다.
   const [awardCompleted, setAwardCompleted] = useState(false);
+  // 테스트 모드(임의 순위)는 미리보기·관리자에게만 - 일반 방문자는 발표 버튼 없이 "선정 중"만 본다.
+  const ranksVisible = useAwardRanksVisible(AWARDS_TEST_MODE);
 
   if (isContributeMode) return null;
 
@@ -68,23 +72,25 @@ export default function BestClipsSection({
       {/* WONY AWARDS 2026 CTA - 다른 route로 이동하지 않고, 이 페이지 위에
           전체화면 시상식 연출을 띄운다. 발표를 한 번 완료하면 버튼 문구만
           "시상식 다시 보기"로 바뀐다 - 카드 디자인은 그대로. */}
-      <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 border border-star/25 bg-bg-soft/40 px-8 py-10 text-center">
-        <span className="font-display text-[11px] tracking-[0.4em] text-star">
-          WONY AWARDS 2026
-        </span>
-        <p className="font-serif-kr text-sm leading-relaxed text-text-soft sm:text-base">
-          2026년,
-          <br />
-          가장 기억에 남았던 영상을 발표합니다.
-        </p>
-        <button
-          type="button"
-          onClick={() => setIsAwardOpen(true)}
-          className="mt-1 break-keep border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
-        >
-          {awardCompleted ? "[ 시상식 다시 보기 ✦ ]" : "[ BEST VIDEO 발표 보기 ✦ ]"}
-        </button>
-      </div>
+      {ranksVisible && (
+        <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 border border-star/25 bg-bg-soft/40 px-8 py-10 text-center">
+          <span className="font-display text-[11px] tracking-[0.4em] text-star">
+            WONY AWARDS 2026
+          </span>
+          <p className="font-serif-kr text-sm leading-relaxed text-text-soft sm:text-base">
+            2026년,
+            <br />
+            가장 기억에 남았던 영상을 발표합니다.
+          </p>
+          <button
+            type="button"
+            onClick={() => setIsAwardOpen(true)}
+            className="mt-1 break-keep border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+          >
+            {awardCompleted ? "[ 시상식 다시 보기 ✦ ]" : "[ BEST VIDEO 발표 보기 ✦ ]"}
+          </button>
+        </div>
+      )}
 
       {!awardCompleted ? (
         <div className="mx-auto mt-12 flex max-w-md flex-col items-center gap-3 border border-white/10 bg-bg-soft/30 px-8 py-14 text-center">
@@ -118,12 +124,14 @@ export default function BestClipsSection({
         </div>
       )}
 
-      <BestVideoAwardOverlay
-        videos={allVideos}
-        open={isAwardOpen}
-        onClose={() => setIsAwardOpen(false)}
-        onCompleted={() => setAwardCompleted(true)}
-      />
+      {ranksVisible && (
+        <BestVideoAwardOverlay
+          videos={allVideos}
+          open={isAwardOpen}
+          onClose={() => setIsAwardOpen(false)}
+          onCompleted={() => setAwardCompleted(true)}
+        />
+      )}
     </section>
   );
 }

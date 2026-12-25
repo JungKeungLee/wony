@@ -1,6 +1,7 @@
 import Link from "next/link";
 import HiddenStar from "@/components/effects/HiddenStar";
 import FanArtStarButton from "./FanArtStarButton";
+import SubmissionGate from "@/components/ui/SubmissionGate";
 
 export default function FanArtHero() {
   return (
@@ -17,12 +18,14 @@ export default function FanArtHero() {
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
         <FanArtStarButton />
-        <Link
-          href="/fan-art/write"
-          className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-        >
-          [ 팬아트 보내기 ]
-        </Link>
+        <SubmissionGate>
+          <Link
+            href="/fan-art/write"
+            className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+          >
+            [ 팬아트 보내기 ]
+          </Link>
+        </SubmissionGate>
       </div>
     </section>
   );

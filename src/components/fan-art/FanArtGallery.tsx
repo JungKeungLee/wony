@@ -10,6 +10,7 @@ import FanArtModal from "./FanArtModal";
 import FanArtStarMosaic from "./FanArtStarMosaic";
 import { FANART_STAR_OPEN_EVENT } from "./FanArtStarButton";
 import StatusToast from "@/components/ui/StatusToast";
+import SubmissionGate from "@/components/ui/SubmissionGate";
 
 /**
  * 첫 화면 팬아트 로딩 우선순위. 그리드는 모바일 2열 / sm 3열 / lg 4열이라
@@ -166,12 +167,14 @@ export default function FanArtGallery() {
           <br />
           첫 번째 작품을 보내주세요.
         </p>
-        <Link
-          href="/fan-art/write"
-          className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-        >
-          [ 팬아트 보내기 ]
-        </Link>
+        <SubmissionGate>
+          <Link
+            href="/fan-art/write"
+            className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+          >
+            [ 팬아트 보내기 ]
+          </Link>
+        </SubmissionGate>
       </div>
     );
   }

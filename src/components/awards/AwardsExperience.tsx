@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { fetchApprovedVideos } from "@/lib/videos";
 import type { VideoItem } from "@/lib/types";
-import { AWARDS_DATA } from "@/data/awards";
+import { AWARDS_DATA, AWARDS_TEST_MODE } from "@/data/awards";
+import { useAwardRanksVisible } from "@/lib/useParticipation";
 import ChapterNote from "@/components/narrative/ChapterNote";
 import AwardsOpening from "./AwardsOpening";
 import BestVideoAward from "./BestVideoAward";
@@ -41,6 +42,9 @@ export default function AwardsExperience() {
   // 다음 시상(BEST CONTENT 등)은 BEST VIDEO 1위 발표가 끝난 뒤에만 나타난다 - 발표 도중
   // 화면 아래에 다음 상이 미리 보여 긴장감이 풀리던 문제.
   const [videoDone, setVideoDone] = useState(false);
+  // 테스트 모드(임의 순위)는 미리보기·관리자에게만 보인다. 일반 방문자는 BEST VIDEO 발표 없이 다음 순서로 넘어간다.
+  const ranksVisible = useAwardRanksVisible(AWARDS_TEST_MODE);
+  const restVisible = ranksVisible ? videoDone : openingDone;
 
   useEffect(() => {
     let cancelled = false;
@@ -79,9 +83,11 @@ export default function AwardsExperience() {
     <main className="relative overflow-x-clip">
       <AwardsOpening onComplete={() => setOpeningDone(true)} />
 
-      <BestVideoAward videos={videos} openingDone={openingDone} onCompleted={() => setVideoDone(true)} />
+      {ranksVisible && (
+        <BestVideoAward videos={videos} openingDone={openingDone} onCompleted={() => setVideoDone(true)} />
+      )}
 
-      {videoDone && (
+      {restVisible && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 1.2 }}>
           {/* 수상작이 확정된(confirmed) 부문만 발표한다 - 예시 문구가 방송 화면에 나오지 않게. */}
           {firstCategory && (

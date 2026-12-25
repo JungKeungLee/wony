@@ -9,6 +9,9 @@
 export const LAUNCH_LOCK_START_MS = Date.parse("2026-12-29T00:00:00+09:00");
 export const LAUNCH_OPEN_MS = Date.parse("2026-12-31T20:00:00+09:00");
 
+/** 편지·팬아트·영상 등록과 투표 마감(이 시각까지 허용). 정식 공개 이후에도 다시 열리지 않는다(감상 전용). */
+export const SUBMISSIONS_CLOSE_MS = Date.parse("2026-12-29T00:00:00+09:00") - 1; // 12-28 23:59:59.999
+
 export type LaunchPhase = "contribute" | "locked" | "public";
 
 export function getLaunchPhase(nowMs: number): LaunchPhase {

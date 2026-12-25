@@ -45,17 +45,20 @@ export async function proxy(request: NextRequest) {
     if (!isKnownApiPath(pathname)) {
       return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
     }
-    // 공개 예고 기간(locked)에는 방문자 등록 API를 서명된 미리보기 쿠키 보유자에게만 연다.
+    // 등록 마감(12-28 23:59:59) 뒤 공개 예고 기간(locked)에는 방문자 등록 API를 서명된 미리보기 쿠키
+    // 보유자에게만 열고, 정식 공개 이후에는 감상 전용이라 모두 거부한다.
     // 관리자 API(/api/admin/*)는 기존 관리자 인증을 그대로 쓰고, 공개 상태 API는 항상 연다.
-    if (
-      pathname.startsWith("/api/submit/") &&
-      getServerLaunchPhase() === "locked" &&
-      !(await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value))
-    ) {
-      return NextResponse.json(
-        { error: "launch-locked", message: "정식 공개 전이라 지금은 등록할 수 없습니다." },
-        { status: 403, headers: { "Cache-Control": "private, no-store" } }
-      );
+    if (pathname.startsWith("/api/submit/")) {
+      const phase = getServerLaunchPhase();
+      const closed =
+        phase === "public" ||
+        (phase === "locked" && !(await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value)));
+      if (closed) {
+        return NextResponse.json(
+          { error: "submissions-closed", message: "등록이 마감되었습니다." },
+          { status: 403, headers: { "Cache-Control": "private, no-store" } }
+        );
+      }
     }
     return NextResponse.next();
   }
@@ -102,6 +105,13 @@ export async function proxy(request: NextRequest) {
   // 단계는 서버 시각으로만 정한다(브라우저 시계를 바꿔도 영향 없음). 환경변수가 public이면 항상 public.
   const phase = getServerLaunchPhase();
   if (phase === "public") {
+    // 정식 공개 이후는 감상 전용 - 등록 화면은 목록 화면으로 돌려보낸다.
+    if (CLOSED_WRITE_PATHS.has(pathname)) {
+      const listUrl = request.nextUrl.clone();
+      listUrl.pathname = pathname.slice(0, -"/write".length);
+      listUrl.search = "";
+      return NextResponse.redirect(listUrl);
+    }
     return rewriteToMode(request, "public");
   }
 
@@ -216,6 +226,9 @@ function rewriteToLaunchTeaser(request: NextRequest) {
 }
 
 const LAUNCH_TEASER_PATH = "/launch-teaser";
+
+/** 정식 공개 이후 닫히는 방문자 등록 화면. */
+const CLOSED_WRITE_PATHS: ReadonlySet<string> = new Set(["/letters/write", "/fan-art/write", "/videos/write"]);
 
 export const config = {
   // 모든 요청을 검사한다. 실제 정적 파일은 Static Assets가 먼저 응답해 Worker까지 오지 않고,
