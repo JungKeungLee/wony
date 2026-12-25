@@ -1,3 +1,5 @@
+import { LAUNCH_STATUS_PATH } from "./launchSchedule";
+
 /**
  * 서버 API 경로 목록 - proxy.ts(없는 경로는 바로 404)와 각 라우트가 같은 목록을 쓴다.
  * 비밀값이 없는 상수만 둔다(클라이언트에서 import해도 안전).
@@ -30,6 +32,7 @@ export type AdminOp = (typeof ADMIN_OPS)[number];
 const API_PATHS: ReadonlySet<string> = new Set([
   ...SUBMIT_KINDS.map((k) => `/api/submit/${k}`),
   ...ADMIN_OPS.map((op) => `/api/admin/${op}`),
+  LAUNCH_STATUS_PATH,
 ]);
 
 export function isKnownApiPath(pathname: string): boolean {

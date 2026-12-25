@@ -204,3 +204,33 @@ html[data-stage][data-cursor-idle] {
 @media (prefers-reduced-motion: reduce) {
   .final-page-door { animation: none; }
 }
+
+/* 공개 예고 화면(src/components/launch/LaunchTeaser.tsx) - opacity/transform만 쓰는 가벼운 움직임. */
+.teaser-twinkle {
+  opacity: 0.35;
+  animation: star-twinkle 5s ease-in-out infinite;
+}
+.teaser-star {
+  filter: drop-shadow(0 0 10px rgba(255, 220, 150, 0.55)) drop-shadow(0 0 28px rgba(255, 200, 120, 0.25));
+}
+.teaser-star-glow {
+  background: radial-gradient(circle, rgba(255, 222, 160, 0.32) 0%, rgba(255, 210, 140, 0.1) 38%, transparent 68%);
+  animation: teaser-glow-breathe 4.8s ease-in-out infinite;
+}
+.teaser-spotlight {
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(255, 228, 170, 0.07), transparent 75%);
+}
+.teaser-rise {
+  animation: teaser-rise 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes teaser-glow-breathe {
+  0%, 100% { opacity: 0.65; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes teaser-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .teaser-twinkle, .teaser-star-glow, .teaser-rise { animation: none; }
+}

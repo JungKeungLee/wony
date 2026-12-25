@@ -1,4 +1,4 @@
-import { getBaseSiteMode } from "@/lib/siteMode";
+import { getServerLaunchPhase } from "@/server/launchClock";
 import { VIDEO_CATEGORIES } from "@/lib/videoCategory";
 import type { VideoCategory } from "@/lib/types";
 import { ApiError, clientIp, readForm, readJson, requireInt, requireText } from "./http";
@@ -28,7 +28,7 @@ export async function submitLetter(request: Request): Promise<{ ok: true }> {
     content: requireText(body.content, "편지 내용", 1, 2000),
     message_2027: requireText(body.message_2027, "2027년 메시지", 1, 300),
     // 사전 공개 화면에는 익명 선택이 없으므로 항상 false
-    is_anonymous: getBaseSiteMode() === "contribute" ? false : body.is_anonymous === true,
+    is_anonymous: getServerLaunchPhase() !== "public" ? false : body.is_anonymous === true,
     is_approved: true,
   };
   await verifyTurnstile(request, body.token, "letter", ip);

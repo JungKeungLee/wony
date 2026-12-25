@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_UI_COOKIE_NAME,
   CONTRIBUTE_ALLOWED_PATHS,
-  getBaseSiteMode,
   PREVIEW_COOKIE_NAME,
   PREVIEW_QUERY_KEY,
   type SiteMode,
@@ -15,6 +14,7 @@ import {
   verifyPreviewCookieValue,
 } from "@/lib/previewAuth";
 import { isKnownApiPath } from "@/lib/apiPaths";
+import { getServerLaunchPhase } from "@/server/launchClock";
 
 /**
  * WONY 팬사이트 · contribute(참여용 사전 공개) 모드에서 정식 공개용 URL을 직접
@@ -42,8 +42,22 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     // 실제로 있는 API만 Next로 넘긴다. 없는 /api/* 경로(삭제된 /api/dev-preview, 봇 스캔 등)는
     // Next의 404 렌더링(100ms 이상 CPU)까지 가지 않도록 여기서 바로 404를 준다.
-    if (isKnownApiPath(pathname)) return NextResponse.next();
-    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+    if (!isKnownApiPath(pathname)) {
+      return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+    }
+    // 공개 예고 기간(locked)에는 방문자 등록 API를 서명된 미리보기 쿠키 보유자에게만 연다.
+    // 관리자 API(/api/admin/*)는 기존 관리자 인증을 그대로 쓰고, 공개 상태 API는 항상 연다.
+    if (
+      pathname.startsWith("/api/submit/") &&
+      getServerLaunchPhase() === "locked" &&
+      !(await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value))
+    ) {
+      return NextResponse.json(
+        { error: "launch-locked", message: "정식 공개 전이라 지금은 등록할 수 없습니다." },
+        { status: 403, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    return NextResponse.next();
   }
 
   if (isEndingVideoPath(pathname)) {
@@ -85,13 +99,20 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (getBaseSiteMode() === "public") {
+  // 단계는 서버 시각으로만 정한다(브라우저 시계를 바꿔도 영향 없음). 환경변수가 public이면 항상 public.
+  const phase = getServerLaunchPhase();
+  if (phase === "public") {
     return rewriteToMode(request, "public");
   }
 
   const hasPreviewCookie = await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value);
   if (hasPreviewCookie) {
     return rewriteToMode(request, "public");
+  }
+
+  // 공개 예고 기간: 일반 방문자는 어떤 경로로 들어와도 URL은 그대로 두고 예고 화면만 받는다.
+  if (phase === "locked") {
+    return rewriteToLaunchTeaser(request);
   }
 
   if (CONTRIBUTE_ALLOWED_PATHS.includes(pathname)) {
@@ -133,7 +154,7 @@ function isEndingVideoPath(pathname: string): boolean {
 }
 
 async function serveEndingVideo(request: NextRequest): Promise<Response> {
-  const isPublic = getBaseSiteMode() === "public";
+  const isPublic = getServerLaunchPhase() === "public";
   const authorized =
     isPublic || (await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value));
 
@@ -180,6 +201,21 @@ function rewriteToMode(request: NextRequest, mode: SiteMode) {
   response.headers.set("Vary", "Cookie");
   return response;
 }
+
+/**
+ * 공개 예고 화면(src/app/launch-teaser, 별도 루트 레이아웃)으로 내부 연결한다. /launch-teaser를
+ * 직접 입력해도 위 규칙에 따라 /contribute|public 접두사가 붙으므로 따로 열리지 않는다.
+ * 공개 시각이 지나면 같은 URL이 곧바로 실제 페이지가 되어야 하므로 어떤 캐시에도 남기지 않는다.
+ */
+function rewriteToLaunchTeaser(request: NextRequest) {
+  const response = NextResponse.rewrite(new URL(LAUNCH_TEASER_PATH, request.url));
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Vary", "Cookie");
+  response.headers.set("X-Robots-Tag", "noindex");
+  return response;
+}
+
+const LAUNCH_TEASER_PATH = "/launch-teaser";
 
 export const config = {
   // 모든 요청을 검사한다. 실제 정적 파일은 Static Assets가 먼저 응답해 Worker까지 오지 않고,
