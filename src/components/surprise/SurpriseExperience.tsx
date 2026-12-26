@@ -10,6 +10,7 @@ import SurpriseMemories from "./SurpriseMemories";
 import SurpriseMessageStars from "./SurpriseMessageStars";
 import SurpriseCredits from "./SurpriseCredits";
 import SurpriseFinal from "./SurpriseFinal";
+import SurpriseLetterStars from "./SurpriseLetterStars";
 import SurpriseEndingVideo from "./SurpriseEndingVideo";
 import { useAutoScroll } from "./useAutoScroll";
 import { useMusic } from "@/context/MusicContext";
@@ -147,6 +148,7 @@ export default function SurpriseExperience() {
         }}
       />
       <SurpriseCredits />
+      <SurpriseLetterStars />
       <SurpriseFinal sectionRef={finalSectionRef} titleRef={finalMessageRef} />
       <SurpriseEndingVideo finalMessageRef={finalMessageRef} armed={endingTriggerArmed} />
 

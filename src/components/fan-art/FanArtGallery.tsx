@@ -8,6 +8,8 @@ import type { FanArt } from "@/lib/types";
 import FanArtCard from "./FanArtCard";
 import FanArtModal from "./FanArtModal";
 import FanArtStarMosaic from "./FanArtStarMosaic";
+import FanArtRingGallery from "./FanArtRingGallery";
+import { useSiteMode } from "@/context/SiteModeContext";
 import { FANART_STAR_OPEN_EVENT } from "./FanArtStarButton";
 import StatusToast from "@/components/ui/StatusToast";
 import SubmissionGate from "@/components/ui/SubmissionGate";
@@ -70,6 +72,22 @@ export default function FanArtGallery() {
   const [openOrigin, setOpenOrigin] = useState<DOMRect | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mosaicOpen, setMosaicOpen] = useState(false);
+  // 정식 공개·미리보기 화면은 목록 대신 "별빛 전시관"(둥근 3D 전시)으로 감상한다. 등록 기간 화면은 기존 목록 그대로.
+  const { isPublicMode } = useSiteMode();
+  const [ringOpen, setRingOpen] = useState(false);
+  const [ringIndex, setRingIndex] = useState(0);
+  const [ringIntroPlayed, setRingIntroPlayed] = useState(false);
+  const closeRing = useCallback(() => {
+    setRingOpen(false);
+    setRingIntroPlayed(true);
+  }, []);
+  const selectFromRing = useCallback((i: number, origin: DOMRect) => {
+    // 전시관은 열어 둔 채(감상 중에는 숨김) 개별 감상으로 넘어가고, 감상을 닫으면 그 작품 앞으로 돌아온다
+    setRingIntroPlayed(true);
+    setRingIndex(i);
+    setOpenOrigin(origin);
+    setActiveIndex(i);
+  }, []);
   const closeMosaic = useCallback(() => setMosaicOpen(false), []);
   /** 상단 버튼을 목록이 다 오기 전에 눌렀으면, 도착하는 대로 연다. */
   const [mosaicRequested, setMosaicRequested] = useState(false);
@@ -81,7 +99,8 @@ export default function FanArtGallery() {
   if (mosaicRequested && status === "success" && arts.length > 0) {
     setMosaicRequested(false);
     setActiveIndex(null);
-    setMosaicOpen(true);
+    if (isPublicMode) setRingOpen(true);
+    else setMosaicOpen(true);
   }
   const columnCount = useColumnCount();
   const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
@@ -176,6 +195,63 @@ export default function FanArtGallery() {
           </Link>
         </SubmissionGate>
       </div>
+    );
+  }
+
+  if (isPublicMode) {
+    return (
+      <>
+        <section className="relative flex flex-col items-center gap-7 overflow-hidden px-6 pb-36 pt-14 text-center sm:pt-20">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[720px] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,214,140,0.12),transparent_68%)]"
+          />
+          <span className="relative font-display text-[11px] tracking-[0.5em] text-star/75">STARLIGHT GALLERY</span>
+          <p className="relative break-keep font-serif-kr text-base leading-relaxed text-text-soft sm:text-lg">
+            {arts.length}점의 마음이 별빛 전시관에 걸려 있습니다.
+            <br />
+            불을 켜고, 한 점씩 천천히 둘러보세요.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveIndex(null);
+              setRingOpen(true);
+            }}
+            className="group relative mt-2 inline-flex items-center gap-3 border border-star/50 px-10 py-4 text-base tracking-[0.25em] text-star shadow-[0_0_40px_-12px_rgba(255,214,140,0.6)] transition-colors hover:border-star hover:bg-star/10 sm:px-14 sm:py-5 sm:text-lg"
+          >
+            <span aria-hidden className="inline-block transition-transform duration-700 group-hover:rotate-[72deg]">
+              ✦
+            </span>
+            모두의 별 보기
+          </button>
+        </section>
+
+        <FanArtRingGallery
+          arts={arts}
+          open={ringOpen && activeIndex === null}
+          startIndex={ringIndex}
+          playIntro={!ringIntroPlayed}
+          onClose={closeRing}
+          onSelect={selectFromRing}
+        />
+
+        <FanArtModal
+          arts={arts}
+          index={activeIndex}
+          origin={openOrigin}
+          onClose={() => {
+            if (activeIndex !== null) setRingIndex(activeIndex);
+            setActiveIndex(null);
+          }}
+          onNavigate={(i) => {
+            setOpenOrigin(null);
+            setActiveIndex(i);
+          }}
+          onDeleted={handleFanArtDeleted}
+        />
+        <StatusToast message={statusMessage} onDismiss={() => setStatusMessage(null)} />
+      </>
     );
   }
 

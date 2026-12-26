@@ -234,3 +234,42 @@ html[data-stage][data-cursor-idle] {
 @media (prefers-reduced-motion: reduce) {
   .teaser-twinkle, .teaser-star-glow, .teaser-rise { animation: none; }
 }
+
+/* 마지막 페이지 - 편지 한 통이 별 하나로 켜진다(src/components/surprise/SurpriseLetterStars.tsx).
+   켜지기 전에는 보이지 않고, 부모에 .is-lit이 붙으면 각자의 --d만큼 기다렸다가 번쩍 켜진 뒤 은은하게 반짝인다.
+   opacity/transform만 움직인다. */
+.letter-star {
+  opacity: 0;
+  transform: scale(0.2);
+}
+.letter-star-field.is-lit .letter-star {
+  animation:
+    letter-star-ignite 1.6s cubic-bezier(0.2, 0.9, 0.3, 1) var(--d) both,
+    letter-star-breathe var(--tw) ease-in-out calc(var(--d) + 1.6s) infinite;
+}
+.letter-star-halo {
+  background: radial-gradient(circle, rgba(255, 236, 190, 0.55) 0%, rgba(255, 214, 150, 0.16) 35%, transparent 70%);
+}
+@keyframes letter-star-ignite {
+  0% { opacity: 0; transform: scale(0.2); }
+  35% { opacity: 1; transform: scale(1.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes letter-star-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.letter-star-message {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 1.8s ease-out, transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.letter-star-message.is-shown {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter-star { opacity: 1; transform: none; }
+  .letter-star-field.is-lit .letter-star { animation: none; }
+  .letter-star-message { transition: opacity 0.4s; transform: none; }
+}
