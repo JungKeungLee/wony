@@ -30,7 +30,8 @@ export function errorResponse(err: unknown, context: string): NextResponse {
   }
   const name = err instanceof Error ? err.name : typeof err;
   const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
-  console.error(`[api] ${context} 실패 (${name}${code ? ` ${code}` : ""})`);
+  const detail = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message).slice(0, 120) : "";
+  console.error(`[api] ${context} 실패 (${name}${code ? ` ${code}` : ""})${detail ? ` ${detail}` : ""}`);
   return jsonResponse({ error: "server-error", message: "잠시 후 다시 시도해주세요." }, 500);
 }
 

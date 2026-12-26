@@ -50,6 +50,23 @@ function apiKeyOnlyFetch(key: string): typeof fetch {
   };
 }
 
+let submitCached: SupabaseClient | null = null;
+
+/**
+ * 방문자 등록(편지·팬아트·영상) 저장용 클라이언트 - 예전 버전에서 브라우저가 쓰던 것과 같은 공개 키(anon 권한)로
+ * 저장한다. 공개 키로 허용되는 범위(승인된 상태로 INSERT, 팬아트·영상 썸네일 업로드)는 DB 정책이 정한다.
+ * Turnstile·요청 횟수 제한·입력 검사·마감 시각은 서버 API가 그대로 먼저 확인한다. 관리자 API는 getAdminClient를 쓴다.
+ */
+export function getSubmitClient(): SupabaseClient {
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const url = adminTargetUrl();
+  if (!key || !url) throw new ApiError(503, "server-not-configured", "지금은 등록할 수 없습니다. 잠시 후 다시 시도해주세요.");
+  submitCached ??= createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  return submitCached;
+}
+
 export function getAdminClient(): SupabaseClient {
   const key = serverSecret("SUPABASE_SECRET_KEY");
   const url = adminTargetUrl();
