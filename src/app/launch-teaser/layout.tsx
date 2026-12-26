@@ -8,8 +8,8 @@ import "../globals.css";
  * 일반 방문자의 모든 페이지 요청을 내부적으로 여기로 연결한다.
  */
 export const metadata: Metadata = {
-  title: "WONY 2026 | 2026.12.31 PM 08:00",
-  description: "워니와 워냥이들이 함께한 2026년의 소중한 기억. 2026.12.31 PM 08:00 공개.",
+  title: "WONY 2026 | 2026.12.30 PM 08:00",
+  description: "워니와 워냥이들이 함께한 2026년의 소중한 기억. 2026.12.30 PM 08:00 공개.",
   robots: { index: false, follow: false },
 };
 

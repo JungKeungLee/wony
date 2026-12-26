@@ -199,7 +199,7 @@ export default function LaunchTeaser() {
 
         <div aria-hidden className="my-8 h-px w-40 bg-gradient-to-r from-transparent via-star/60 to-transparent sm:my-10 sm:w-56" />
 
-        <p className="font-display text-3xl tracking-[0.12em] text-star sm:text-5xl">2026.12.31</p>
+        <p className="font-display text-3xl tracking-[0.12em] text-star sm:text-5xl">2026.12.30</p>
         <p className="mt-2 font-display text-sm tracking-[0.4em] text-star/75 sm:text-lg">PM 08:00</p>
 
         <p className="mt-9 text-[11px] tracking-[0.3em] text-text-soft/80 sm:mt-11 sm:text-xs">공개까지 남은 시간</p>
