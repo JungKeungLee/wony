@@ -1,7 +1,7 @@
 import type { AdminOp } from "@/lib/apiPaths";
 import { ApiError, readForm, readJson, requireInt, requireText } from "./http";
 import { MAX_UPLOAD_BYTES, readImageField, type CheckedImage } from "./imageCheck";
-import { getAdminClient } from "./supabaseAdmin";
+import { getPublicKeyClient } from "./supabaseAdmin";
 
 /**
  * 관리자 쓰기 작업(아카이브·타임라인). 기존 클라이언트 코드(src/lib/archive*.ts, timelineImages.ts)가
@@ -52,7 +52,7 @@ function notFound(): never {
 }
 
 async function upload(bucket: string, path: string, image: CheckedImage): Promise<void> {
-  const { error } = await getAdminClient().storage.from(bucket).upload(path, image.bytes, {
+  const { error } = await getPublicKeyClient().storage.from(bucket).upload(path, image.bytes, {
     contentType: image.mime,
     upsert: false,
   });
@@ -61,7 +61,7 @@ async function upload(bucket: string, path: string, image: CheckedImage): Promis
 
 async function removeFile(bucket: string, path: string, context: string): Promise<void> {
   try {
-    const { data, error } = await getAdminClient().storage.from(bucket).remove([path]);
+    const { data, error } = await getPublicKeyClient().storage.from(bucket).remove([path]);
     if (!error && data && data.length > 0) return;
   } catch {
     // 아래 기록
@@ -72,7 +72,7 @@ async function removeFile(bucket: string, path: string, context: string): Promis
 // ---- 아카이브 기록 ----
 async function archiveEntryCreate(request: Request) {
   const input = entryInput(await readJson(request));
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_entries")
     .insert([{ archive_id: generateArchiveId(input.date), ...input }])
     .select(ARCHIVE_ENTRY_COLUMNS)
@@ -84,7 +84,7 @@ async function archiveEntryCreate(request: Request) {
 async function archiveEntryUpdate(request: Request) {
   const body = await readJson(request);
   const archiveId = archiveIdOf(body.archiveId);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_entries")
     .update({ ...entryInput(body), updated_at: nowIso() })
     .eq("archive_id", archiveId)
@@ -96,7 +96,7 @@ async function archiveEntryUpdate(request: Request) {
 
 async function archiveEntryDelete(request: Request) {
   const archiveId = archiveIdOf((await readJson(request)).archiveId);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_entries")
     .update({ deleted_at: nowIso() })
     .eq("archive_id", archiveId)
@@ -111,7 +111,7 @@ async function archiveEntryDelete(request: Request) {
 async function archiveComment(request: Request, mode: "create" | "update" | "delete") {
   const body = await readJson(request);
   const archiveId = archiveIdOf(body.archiveId);
-  const db = getAdminClient().from("archive_comments");
+  const db = getPublicKeyClient().from("archive_comments");
   if (mode === "delete") {
     const { data, error } = await db.delete().eq("archive_id", archiveId).select("id");
     if (error) throw error;
@@ -136,7 +136,7 @@ function archiveImagePath(month: number): string {
 }
 
 async function currentArchiveImagePath(archiveId: string): Promise<string | null> {
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_images")
     .select("image_path")
     .eq("archive_id", archiveId)
@@ -152,7 +152,7 @@ async function archiveImageUpload(request: Request) {
   const image = (await readImageField(form, "image", true))!;
   const path = archiveImagePath(month);
   await upload(ARCHIVE_BUCKET, path, image);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_images")
     .insert([{ archive_id: archiveId, image_path: path }])
     .select(ARCHIVE_IMAGE_COLUMNS)
@@ -173,7 +173,7 @@ async function archiveImageReplace(request: Request) {
   if (!oldPath) notFound();
   const newPath = archiveImagePath(month);
   await upload(ARCHIVE_BUCKET, newPath, image);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("archive_images")
     .update({ image_path: newPath, updated_at: nowIso() })
     .eq("archive_id", archiveId)
@@ -192,9 +192,9 @@ async function archiveImageDelete(request: Request) {
   const path = await currentArchiveImagePath(archiveId);
   if (!path) notFound();
   // 기존 순서 유지: 파일 먼저, 그다음 행
-  const { error: storageError } = await getAdminClient().storage.from(ARCHIVE_BUCKET).remove([path]);
+  const { error: storageError } = await getPublicKeyClient().storage.from(ARCHIVE_BUCKET).remove([path]);
   if (storageError) throw new ApiError(500, "write-failed", "이미지를 삭제하지 못했습니다. 잠시 후 다시 시도해주세요.");
-  const { data, error } = await getAdminClient().from("archive_images").delete().eq("archive_id", archiveId).select("id");
+  const { data, error } = await getPublicKeyClient().from("archive_images").delete().eq("archive_id", archiveId).select("id");
   if (error) throw new ApiError(500, "write-failed", "이미지는 삭제됐지만 목록 정리에 실패했습니다. 잠시 후 다시 시도해주세요.");
   if (!data || data.length === 0) notFound();
   return { ok: true };
@@ -206,7 +206,7 @@ function timelinePath(month: number): string {
 }
 
 async function timelineCoverPath(month: number): Promise<string | null> {
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("timeline_images")
     .select("image_path")
     .eq("month", month)
@@ -222,7 +222,7 @@ async function timelineCoverUpload(request: Request) {
   const image = (await readImageField(form, "image", true))!;
   const path = timelinePath(month);
   await upload(TIMELINE_BUCKET, path, image);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("timeline_images")
     .insert([{ month, image_path: path }])
     .select(TIMELINE_IMAGE_COLUMNS)
@@ -242,7 +242,7 @@ async function timelineCoverReplace(request: Request) {
   if (!oldPath) notFound();
   const newPath = timelinePath(month);
   await upload(TIMELINE_BUCKET, newPath, image);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("timeline_images")
     .update({ image_path: newPath, updated_at: nowIso() })
     .eq("month", month)
@@ -260,7 +260,7 @@ async function timelineCoverReplace(request: Request) {
 async function timelineCoverDelete(request: Request) {
   const month = requireInt((await readJson(request)).month, "월", 1, 12);
   const path = await timelineCoverPath(month);
-  const { data, error } = await getAdminClient()
+  const { data, error } = await getPublicKeyClient()
     .from("timeline_images")
     .delete()
     .eq("month", month)
@@ -277,7 +277,7 @@ async function timelineSmallUpload(request: Request) {
   const month = requireInt(form.get("month"), "월", 1, 12);
   const sortOrder = requireInt(form.get("sortOrder"), "칸", 1, 2);
   const image = (await readImageField(form, "image", true))!;
-  const db = getAdminClient();
+  const db = getPublicKeyClient();
   const { data: occupied, error: checkError } = await db
     .from("timeline_images")
     .select("id")
@@ -308,7 +308,7 @@ async function timelineSmallUpload(request: Request) {
 async function timelineSmallDelete(request: Request) {
   const id = (await readJson(request)).id;
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(400, "invalid-field", "사진을 찾을 수 없습니다.");
-  const db = getAdminClient();
+  const db = getPublicKeyClient();
   const { data, error } = await db.from("timeline_images").delete().eq("id", id).eq("is_cover", false).select("id,image_path");
   if (error) throw new ApiError(500, "write-failed", "이미지를 삭제하지 못했습니다. 잠시 후 다시 시도해주세요.");
   if (!data || data.length === 0) notFound();

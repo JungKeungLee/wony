@@ -8,7 +8,7 @@ import { toErrorMessage } from "@/lib/letters";
 import type { ArchiveImage } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
-import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 import { useBodyScrollLock, useEscapeKey } from "@/lib/useModalBehavior";
 
 interface ArchiveImageModalProps {
@@ -28,6 +28,7 @@ export default function ArchiveImageModal({
 }: ArchiveImageModalProps) {
   const isOpen = archiveId !== null && image !== null;
   const { isContributeMode } = useSiteMode();
+  const isAdmin = useIsAdmin();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -101,7 +102,7 @@ export default function ArchiveImageModal({
               <div className="flex flex-col gap-3 px-6 py-6 sm:px-8">
                 {deleteError && <p className="text-xs text-pink">{deleteError}</p>}
 
-                {SITE_EDIT_DELETE_ENABLED && (
+                {isAdmin && (
                 <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
                   <button
                     type="button"

@@ -7,7 +7,7 @@ import { useInstantMotion } from "@/lib/useInstantMotion";
 import { getSmallImageSlots, getTimelineImageUrl, getVisibleSmallImages } from "@/lib/timelineImages";
 import TimelineImage from "./TimelineImage";
 import { useSiteMode } from "@/context/SiteModeContext";
-import { SITE_EDIT_DELETE_ENABLED, useIsAdmin } from "@/lib/useIsAdmin";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 
 interface TimelineMonthProps {
   data: TimelineMonthData;
@@ -163,7 +163,7 @@ export default function TimelineMonth({
                 {isUploadingCover ? "등록하는 중..." : "[ 사진 추가 ]"}
               </button>
             ) : (
-              SITE_EDIT_DELETE_ENABLED && (
+              isAdmin && (
               <div className="absolute bottom-3 right-3 flex gap-2">
                 <button
                   type="button"

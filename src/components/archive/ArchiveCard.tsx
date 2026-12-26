@@ -6,7 +6,7 @@ import type { ArchiveComment, ArchiveImage } from "@/lib/types";
 import ArchivePhotoSlot from "./ArchivePhotoSlot";
 import ArchiveMemoryNote from "./ArchiveMemoryNote";
 import { useSiteMode } from "@/context/SiteModeContext";
-import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 
 interface ArchiveCardProps {
   item: ArchiveItem;
@@ -35,6 +35,7 @@ export default function ArchiveCard({
   onDeleteEntry,
 }: ArchiveCardProps) {
   const { isContributeMode } = useSiteMode();
+  const isAdmin = useIsAdmin();
 
   return (
     <motion.div
@@ -90,8 +91,8 @@ export default function ArchiveCard({
 
       <ArchiveMemoryNote comment={comment} onSave={onSaveComment} onDelete={onDeleteComment} />
 
-      {/* 제작용 기록 수정/삭제 - 사이트 안 수정/삭제는 꺼 두었다(SITE_EDIT_DELETE_ENABLED 참고). */}
-      {SITE_EDIT_DELETE_ENABLED && (
+      {/* 제작용 기록 수정/삭제 - 관리자(표시 쿠키)에게만 보이고, 실제 처리는 관리자 세션을 확인하는 서버 API가 한다. */}
+      {isAdmin && (
       <div className="flex justify-end gap-3 pt-1">
         <button
           type="button"

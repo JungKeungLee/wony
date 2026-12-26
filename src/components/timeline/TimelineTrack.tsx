@@ -23,7 +23,7 @@ import ImageModal, { type ImageModalState } from "./ImageModal";
 import StatusToast from "@/components/ui/StatusToast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import HiddenStar from "@/components/effects/HiddenStar";
-import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 import ChapterNote from "@/components/narrative/ChapterNote";
 
 /** Timeline 대표 이미지는 4:3 카드 비율에 맞춘다 (Archive/작은 이미지의 16:9와 다름). */
@@ -38,6 +38,7 @@ type PendingUpload =
   | { kind: "small"; month: number; sortOrder: number };
 
 export default function TimelineTrack({ months }: { months: TimelineMonthData[] }) {
+  const isAdmin = useIsAdmin();
   const [modal, setModal] = useState<TimelineModalState | null>(null);
   const [coverImages, setCoverImages] = useState<Map<number, TimelineImageRow>>(new Map());
   const [smallImages, setSmallImages] = useState<Map<number, TimelineImageRow[]>>(new Map());
@@ -313,7 +314,7 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
         state={modal}
         onClose={() => setModal(null)}
         onNavigate={(index) => setModal((prev) => (prev ? { ...prev, index } : prev))}
-        onDeleteImage={SITE_EDIT_DELETE_ENABLED ? handleDeleteImageFromModal : undefined}
+        onDeleteImage={isAdmin ? handleDeleteImageFromModal : undefined}
         nonDeletableIndex={0}
       />
 

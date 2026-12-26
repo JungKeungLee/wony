@@ -4,7 +4,7 @@ import type { VideoCategory } from "@/lib/types";
 import { ApiError, clientIp, readForm, readJson, requireInt, requireText } from "./http";
 import { readImageField, MAX_UPLOAD_BYTES, type CheckedImage } from "./imageCheck";
 import { enforceRateLimit } from "./rateLimit";
-import { getSubmitClient } from "./supabaseAdmin";
+import { getPublicKeyClient } from "./supabaseAdmin";
 import { verifyTurnstile } from "./turnstile";
 import { fetchSoopImage, parseSubmittedUrl, verifyVideo } from "./videoCheck";
 
@@ -33,13 +33,13 @@ export async function submitLetter(request: Request): Promise<{ ok: true }> {
   };
   await verifyTurnstile(request, body.token, "letter", ip);
 
-  const { error } = await getSubmitClient().from("letters").insert([row]);
+  const { error } = await getPublicKeyClient().from("letters").insert([row]);
   if (error) throw error;
   return { ok: true };
 }
 
 async function uploadChecked(bucket: string, path: string, image: CheckedImage): Promise<void> {
-  const { error } = await getSubmitClient().storage.from(bucket).upload(path, image.bytes, {
+  const { error } = await getPublicKeyClient().storage.from(bucket).upload(path, image.bytes, {
     contentType: image.mime,
     upsert: false,
   });
@@ -48,7 +48,7 @@ async function uploadChecked(bucket: string, path: string, image: CheckedImage):
 
 async function removeQuietly(bucket: string, path: string): Promise<void> {
   try {
-    await getSubmitClient().storage.from(bucket).remove([path]);
+    await getPublicKeyClient().storage.from(bucket).remove([path]);
   } catch {
     console.error(`[api] 업로드 정리 실패 bucket=${bucket}`);
   }
@@ -63,7 +63,7 @@ export async function submitFanArt(request: Request): Promise<{ ok: true }> {
 
   const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${image.ext}`;
   await uploadChecked(FAN_ART_BUCKET, path, image);
-  const { error } = await getSubmitClient()
+  const { error } = await getPublicKeyClient()
     .from("fan_arts")
     .insert([{ nickname: null, title: null, message: null, image_path: path, is_approved: true }]);
   if (error) {
@@ -91,7 +91,7 @@ export async function submitVideo(request: Request): Promise<{ ok: true }> {
   const customThumbnail = await readImageField(form, "thumbnail", false);
   await verifyTurnstile(request, form.get("token"), "video", ip);
 
-  const db = getSubmitClient();
+  const db = getPublicKeyClient();
   const { data: existing, error: dupError } = await db
     .from("videos")
     .select("id")

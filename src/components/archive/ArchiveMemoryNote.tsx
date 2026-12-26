@@ -5,7 +5,7 @@ import { toErrorMessage } from "@/lib/letters";
 import type { ArchiveComment } from "@/lib/types";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useSiteMode } from "@/context/SiteModeContext";
-import { SITE_EDIT_DELETE_ENABLED, useIsAdmin } from "@/lib/useIsAdmin";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 
 const MAX_COMMENT = 1000;
 
@@ -122,7 +122,7 @@ export default function ArchiveMemoryNote({ comment, onSave, onDelete }: Archive
             {comment.comment}
           </p>
           {deleteError && <p className="text-xs text-pink">{deleteError}</p>}
-          {SITE_EDIT_DELETE_ENABLED && (
+          {isAdmin && (
           <div className="flex gap-3 text-[11px] tracking-[0.1em] text-text-soft/70">
             <button type="button" onClick={startEditing} className="transition-colors hover:text-star">
               [ 수정 ]
