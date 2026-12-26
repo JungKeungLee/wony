@@ -32,17 +32,6 @@ export function toErrorMessage(err: unknown, fallback = "알 수 없는 오류�
 }
 
 /** 공개(is_approved = true) 상태인 편지만 최신순으로 가져온다. 관리자가 false로 내리면 여기서 제외된다. */
-/** 공개(승인)된 편지 수만 센다 - 본문은 받지 않는다(head 요청). 마지막 페이지 "편지가 별이 되는" 연출용. */
-export async function fetchApprovedLetterCount(): Promise<number> {
-  if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
-  const { count, error } = await supabase
-    .from("letters")
-    .select("id", { count: "exact", head: true })
-    .eq("is_approved", true);
-  if (error) throw error;
-  return count ?? 0;
-}
-
 export async function fetchApprovedLetters(): Promise<Letter[]> {
   if (!isSupabaseConfigured) throw new SupabaseNotConfiguredError();
 

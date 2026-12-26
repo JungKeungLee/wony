@@ -5,7 +5,13 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { fetchApprovedLetters } from "@/lib/letters";
 import type { Letter } from "@/lib/types";
 
-const MAX_STARS = 15;
+/** 별이 모두 켜지는 데 걸리는 시간(초) - 편지 수에 비례하되 너무 짧거나 길지 않게. 한 별이 켜지는 길이(CSS msg-star-ignite)는 1.6초. */
+function lightingSeconds(n: number) {
+  return Math.min(9, Math.max(4.5, n * 0.24));
+}
+const IGNITE_TAIL_S = 1.4;
+/** 모든 별이 켜진 뒤 가운데 문구("우리가 보낸 마음 하나하나가…")만 보여 주는 시간 - 무대 모드에서 메시지 연출 전. */
+const TRIBUTE_S = 6;
 
 /**
  * 무대 모드 메시지 연출 타이밍(초). 자동 스크롤이 이 구간에 오면 멈추고, 별 하나가 밝아지며 그 별의
@@ -39,19 +45,45 @@ interface MessageStar {
   baseOpacity: number;
   delay: number;
   duration: number;
+  /** 이 별이 켜지는 시각(초, 점등 시작 기준). */
+  lightDelay: number;
+  /** 2027 메시지가 있는 편지인지 - 있으면 눌러서 메시지를 볼 수 있다. */
+  hasMessage: boolean;
 }
 
+/**
+ * 공개 편지 한 통당 별 하나. 기존 5×3 칸 배치(칸마다 별 하나 + 칸 안에서 살짝 흔들기)를 그대로 쓰고,
+ * 편지가 15통을 넘으면 같은 비율로 칸 수만 늘린다(15통 이하면 기존 배치와 똑같다).
+ */
 function layoutStars(letters: Letter[]): MessageStar[] {
-  const cells = Array.from({ length: MAX_STARS }, (_, index) => index);
+  const n = letters.length;
+  const cols = n <= 15 ? 5 : Math.ceil(Math.sqrt((n * 5) / 3));
+  const rows = n <= 15 ? 3 : Math.ceil(n / cols);
+  const stepX = 90 / cols;
+  const stepY = 87 / rows;
+  const cells = Array.from({ length: cols * rows }, (_, index) => index);
   for (let index = cells.length - 1; index > 0; index--) {
     const other = Math.floor(Math.random() * (index + 1));
     [cells[index], cells[other]] = [cells[other], cells[index]];
   }
+  // 켜지는 순서는 위치와 무관하게 섞는다. 처음엔 천천히, 갈수록 촘촘하게.
+  const order = letters.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const lightAt = new Array<number>(n);
+  const total = lightingSeconds(n);
+  order.forEach((starIndex, k) => {
+    lightAt[starIndex] = n <= 1 ? 0 : total * Math.pow(k / (n - 1), 0.78);
+  });
 
   return letters.map((letter, i) => ({
     letter,
-    left: 7 + (cells[i] % 5) * 18 + Math.random() * 12,
-    top: 8 + Math.floor(cells[i] / 5) * 29 + Math.random() * 20,
+    left: 7 + (cells[i] % cols) * stepX + Math.random() * stepX * (12 / 18),
+    top: 8 + Math.floor(cells[i] / cols) * stepY + Math.random() * stepY * (20 / 29),
+    lightDelay: lightAt[i],
+    hasMessage: !!(letter.message_2027 && letter.message_2027.trim()),
     size: 12 + pseudoRandom(i * 5.3 + 3) * 6,
     baseOpacity: 0.55 + pseudoRandom(i * 6.1 + 4) * 0.3,
     delay: pseudoRandom(i * 7.9 + 5) * 3,
@@ -106,12 +138,11 @@ interface SurpriseMessageStarsProps {
 }
 
 /**
- * "2027 메시지 별빛" - 승인된 편지 중 message_2027이 채워진 것만 최신순으로 최대
- * MAX_STARS개 가져와 밤하늘의 작은 별빛으로 흩뿌려 보여준다. 새 편지 테이블은 만들지
- * 않고 기존 letters 데이터를 그대로 재활용한다. 별을 누르면 그 메시지 하나만 카드로
- * 보여주고, 목록처럼 보이지 않도록 항상 한 번에 하나만 연다.
- * 무대 모드(방송)에서는 자동 스크롤이 이 구간에 오면 잠시 멈추고, 별이 하나씩 밝아지며
- * 그 별의 메시지가 밤하늘에 글자로 떠오른다(일반 방문은 기존처럼 별을 눌러 본다).
+ * "2027 메시지 별빛" - 공개(승인)된 편지 한 통당 금빛 별 하나(개수는 그때그때 조회, PC·모바일 동일).
+ * 구간이 화면에 들어오면 별이 하나씩 켜지고, 모두 켜지면 가운데에 "우리가 보낸 마음 하나하나가…" 문구가 떠오른다.
+ * 무대 모드에서는 자동 스크롤이 이 구간에서 멈춘 뒤 점등 → 문구 → 2027 메시지 연출 순으로 이어진다.
+ * 2027 메시지가 있는 별은 기존처럼 눌러서 메시지를 볼 수 있다.
+ * 새 편지 테이블 없이 기존 letters 데이터를 그대로 쓰고, 메시지 카드는 항상 한 번에 하나만 연다.
  */
 export default function SurpriseMessageStars({
   stageAutoScrolling = false,
@@ -135,14 +166,35 @@ export default function SurpriseMessageStars({
     onShowEndRef.current = onShowEnd;
   });
 
+  /** 점등 - lit: 시작했는지, allLit: 마지막 별까지 켜졌는지(가운데 문구 표시). */
+  const [lit, setLit] = useState(false);
+  const [allLit, setAllLit] = useState(false);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  // 별 구간은 편지를 받아온 뒤에야 그려지므로, 그때(stars가 생긴 뒤) 관찰을 시작한다.
+  const [fieldInView, setFieldInView] = useState(false);
+  useEffect(() => {
+    const el = fieldRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setFieldInView(entry.isIntersecting), { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [stars]);
+  // 일반 방문(무대 자동 스크롤이 아닐 때): 별 구간이 화면에 들어오면 바로 켠다. 무대 모드는 아래 연출이 켠다.
+  if (stars && stars.length > 0 && !lit && fieldInView && !stageAutoScrolling) setLit(true);
+  useEffect(() => {
+    if (!lit || !stars) return;
+    const ms = prefersReducedMotion ? 200 : (lightingSeconds(stars.length) + IGNITE_TAIL_S) * 1000;
+    const id = window.setTimeout(() => setAllLit(true), ms);
+    return () => window.clearTimeout(id);
+  }, [lit, stars, prefersReducedMotion]);
+
   useEffect(() => {
     let cancelled = false;
 
     fetchApprovedLetters()
       .then((letters) => {
         if (cancelled) return;
-        const withMessage = letters.filter((l) => l.message_2027 && l.message_2027.trim());
-        setStars(layoutStars(withMessage.slice(0, MAX_STARS)));
+        setStars(layoutStars(letters));
       })
       .catch(() => {
         if (!cancelled) setStars([]);
@@ -164,16 +216,18 @@ export default function SurpriseMessageStars({
         const items = pickShow(stars);
         showStartedRef.current = true;
         observer.disconnect();
-        if (items.length === 0) return;
+        // 이미 다 켜져 있으면(직접 스크롤로 먼저 본 경우) 메시지 연출만, 아니면 점등(-3) → 가운데 문구(-2)부터
+        if (allLit && items.length === 0) return;
+        setLit(true);
         setShowItems(items);
-        setShowStep(-1);
+        setShowStep(allLit ? -1 : -3);
         onShowStartRef.current?.();
       },
       { rootMargin: "-48% 0px -48% 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [stageAutoScrolling, stars]);
+  }, [stageAutoScrolling, stars, allLit]);
 
   // 단계 진행 - 진행자가 멈추면(held) 남은 시간을 기억했다가 다시 진행할 때 이어서 센다.
   const remainingRef = useRef<{ step: number; ms: number } | null>(null);
@@ -181,7 +235,13 @@ export default function SurpriseMessageStars({
     if (showStep === null || !showItems || held) return;
     const n = showItems.length;
     const fullMs =
-      showStep === -1
+      showStep === -3
+        ? prefersReducedMotion
+          ? 300
+          : (lightingSeconds(stars?.length ?? 0) + IGNITE_TAIL_S) * 1000
+        : showStep === -2
+          ? TRIBUTE_S * 1000
+          : showStep === -1
         ? SHOW_INTRO_S * 1000
         : showStep === n
           ? SHOW_OUTRO_S * 1000
@@ -192,7 +252,7 @@ export default function SurpriseMessageStars({
     remainingRef.current = null;
     const startedAt = performance.now();
     const timer = window.setTimeout(() => {
-      if (showStep >= n) {
+      if (showStep >= n || (showStep === -2 && n === 0)) {
         setShowStep(null);
         onShowEndRef.current?.();
       } else {
@@ -204,7 +264,7 @@ export default function SurpriseMessageStars({
       // 이 단계의 남은 시간을 기억한다 - 단계가 바뀌면 step이 달라 쓰이지 않는다.
       remainingRef.current = { step: showStep, ms: Math.max(0, waitMs - (performance.now() - startedAt)) };
     };
-  }, [showStep, showItems, held]);
+  }, [showStep, showItems, held, stars, prefersReducedMotion]);
 
   if (!stars || stars.length === 0) return null;
 
@@ -213,23 +273,26 @@ export default function SurpriseMessageStars({
   const currentItem = showing && showStep >= 0 && showStep < showItems.length ? showItems[showStep] : null;
   const litStar = currentItem ? currentItem.starIndex : null;
   const messageKey = currentItem ? `msg-${showStep}` : null;
+  /** 메시지 연출 단계(도입·메시지·마무리) - 점등·가운데 문구 단계는 아니다. */
+  const messagePhase = showing && showStep >= -1;
+  const tributeVisible = allLit && !messagePhase;
 
   return (
     <section className="relative flex min-h-svh flex-col overflow-x-clip items-center justify-center gap-10 px-6 py-24 text-center">
-      <div className="relative h-72 w-full max-w-xl sm:h-80 lg:max-w-3xl">
+      <div ref={fieldRef} className={`msg-star-field relative h-72 w-full max-w-xl sm:h-80 lg:max-w-3xl ${lit ? "is-lit" : ""}`}>
         <span ref={fieldCenterRef} aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-px" />
         {stars.map((star, i) => {
           const isLit = litStar === i;
-          const dimmed = showing && !isLit;
-          return (
-            <button
-              key={star.letter.id}
-              type="button"
-              onClick={() => setActiveIndex(i)}
-              aria-label="2027년에 남긴 메시지"
-              className="absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center transition-opacity duration-1000"
-              style={{ left: `${star.left}%`, top: `${star.top}%`, opacity: dimmed ? 0.35 : 1 }}
-            >
+          const dimmed = messagePhase && !isLit;
+          const starStyle = {
+            left: `${star.left}%`,
+            top: `${star.top}%`,
+            opacity: dimmed ? 0.35 : 1,
+            "--d": `${star.lightDelay.toFixed(2)}s`,
+          } as React.CSSProperties;
+          const starClass = `absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center transition-opacity duration-1000 ${lit ? "" : "pointer-events-none"}`;
+          const content = (
+            <>
               {/* 메시지가 떠오르는 동안 그 별 뒤로 번지는 빛(정지 그라데이션 + 투명도만 바뀐다). */}
               {showing && (
                 <span
@@ -238,6 +301,12 @@ export default function SurpriseMessageStars({
                   style={{ opacity: isLit ? 1 : 0 }}
                 />
               )}
+              {/* 켜지는 순간 번쩍이는 빛(한 번만) */}
+              <span
+                aria-hidden
+                className="msg-star-flash pointer-events-none absolute left-1/2 top-1/2 -ml-8 -mt-8 h-16 w-16 rounded-full bg-[radial-gradient(circle,rgba(255,236,190,0.75)_0%,rgba(255,214,140,0.2)_38%,transparent_70%)]"
+              />
+              <span className="msg-star-glyph relative flex">
               <motion.svg
                 aria-hidden
                 viewBox="0 0 24 24"
@@ -262,13 +331,30 @@ export default function SurpriseMessageStars({
               >
                 <path fill="currentColor" d="M12 1.5l3.2 6.7 7.3 1.1-5.3 5.2 1.3 7.3-6.5-3.5-6.5 3.5 1.3-7.3-5.3-5.2 7.3-1.1z" />
               </motion.svg>
+              </span>
+            </>
+          );
+          return star.hasMessage ? (
+            <button
+              key={star.letter.id}
+              type="button"
+              onClick={() => setActiveIndex(i)}
+              aria-label="2027년에 남긴 메시지"
+              className={starClass}
+              style={starStyle}
+            >
+              {content}
             </button>
+          ) : (
+            <span key={star.letter.id} aria-hidden className={starClass} style={starStyle}>
+              {content}
+            </span>
           );
         })}
 
         {/* 무대 모드 메시지 - 카드 없이 밤하늘 한가운데에 글자가 떠오른다. 뒤의 옅은 어둠은 별 위에서도 글자가 읽히게 한다. */}
         <AnimatePresence>
-          {showing && (
+          {(messagePhase || tributeVisible) && (
             <motion.div
               key="show-veil"
               aria-hidden
@@ -280,6 +366,19 @@ export default function SurpriseMessageStars({
             />
           )}
         </AnimatePresence>
+        {/* 모든 별이 켜지면 떠오르는 가운데 문구 - 무대 메시지가 나오는 동안만 잠시 비켜 준다 */}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-2">
+          <div className={`msg-tribute flex flex-col items-center gap-4 ${tributeVisible ? "is-shown" : ""}`}>
+            <p className="font-serif-kr break-keep text-lg leading-[1.9] text-text [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] sm:text-2xl sm:leading-[1.9] lg:text-[28px]">
+              우리가 보낸 마음 하나하나가
+              <br />
+              워니의 밤하늘을 밝히는 별이 되었습니다.
+            </p>
+            <p className="font-display text-[11px] tracking-[0.35em] text-star/75 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] sm:text-xs">
+              {stars.length} LETTERS · {stars.length} STARS
+            </p>
+          </div>
+        </div>
         <div aria-live="polite" className="pointer-events-none absolute inset-0 flex items-center justify-center px-2">
           <AnimatePresence mode="wait">
             {currentItem && messageKey && (

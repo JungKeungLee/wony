@@ -9,6 +9,7 @@ import FanArtCard from "./FanArtCard";
 import FanArtModal from "./FanArtModal";
 import FanArtStarMosaic from "./FanArtStarMosaic";
 import FanArtRingGallery from "./FanArtRingGallery";
+import FanArtStarPortal from "./FanArtStarPortal";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { FANART_STAR_OPEN_EVENT } from "./FanArtStarButton";
 import StatusToast from "@/components/ui/StatusToast";
@@ -77,6 +78,15 @@ export default function FanArtGallery() {
   const [ringOpen, setRingOpen] = useState(false);
   const [ringIndex, setRingIndex] = useState(0);
   const [ringIntroPlayed, setRingIntroPlayed] = useState(false);
+  /** 전시관 입구(가운데 별) - "모두의 별 보기"는 위·아래 버튼 모두 이 별부터 띄우고, 별을 눌러야 전시관이 열린다. */
+  const [doorOpen, setDoorOpen] = useState(false);
+  const closeDoor = useCallback(() => setDoorOpen(false), []);
+  const enterRing = useCallback(() => {
+    // 별빛이 화면을 덮은 순간 전시관을 뒤에 연다 - 들어올 때마다 작품이 하나씩 떠오르는 등장을 다시 보여준다
+    setActiveIndex(null);
+    setRingIntroPlayed(false);
+    setRingOpen(true);
+  }, []);
   const closeRing = useCallback(() => {
     setRingOpen(false);
     setRingIntroPlayed(true);
@@ -99,7 +109,7 @@ export default function FanArtGallery() {
   if (mosaicRequested && status === "success" && arts.length > 0) {
     setMosaicRequested(false);
     setActiveIndex(null);
-    if (isPublicMode) setRingOpen(true);
+    if (isPublicMode) setDoorOpen(true);
     else setMosaicOpen(true);
   }
   const columnCount = useColumnCount();
@@ -214,10 +224,7 @@ export default function FanArtGallery() {
           </p>
           <button
             type="button"
-            onClick={() => {
-              setActiveIndex(null);
-              setRingOpen(true);
-            }}
+            onClick={() => setDoorOpen(true)}
             className="group relative mt-2 inline-flex items-center gap-3 border border-star/50 px-10 py-4 text-base tracking-[0.25em] text-star shadow-[0_0_40px_-12px_rgba(255,214,140,0.6)] transition-colors hover:border-star hover:bg-star/10 sm:px-14 sm:py-5 sm:text-lg"
           >
             <span aria-hidden className="inline-block transition-transform duration-700 group-hover:rotate-[72deg]">
@@ -226,6 +233,8 @@ export default function FanArtGallery() {
             모두의 별 보기
           </button>
         </section>
+
+        <FanArtStarPortal open={doorOpen} lockScroll={!ringOpen} onCancel={closeDoor} onEnter={enterRing} onDone={closeDoor} />
 
         <FanArtRingGallery
           arts={arts}
