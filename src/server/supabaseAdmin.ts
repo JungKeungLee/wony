@@ -34,6 +34,22 @@ export function assertNoNonProdWrite(request: Request): void {
   }
 }
 
+/**
+ * 새 형식 키(sb_secret_…)는 JWT가 아니라서 apikey 헤더로만 보내야 한다(Supabase API keys 문서의 Known limitations).
+ * supabase-js는 로그인 세션이 없으면 키를 "Authorization: Bearer"로도 붙이는데, 그러면 Storage가 서버 키
+ * 권한(RLS 우회)으로 인정하지 않아 업로드가 AccessDenied로 거부된다. 그 헤더만 지우고 나머지는 그대로 보낸다.
+ * 예전 형식(JWT) 키면 아무것도 바꾸지 않는다.
+ */
+function apiKeyOnlyFetch(key: string): typeof fetch {
+  const isNewFormatKey = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
+  return (input, init) => {
+    if (!isNewFormatKey) return fetch(input, init);
+    const headers = new Headers(init?.headers);
+    if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+    return fetch(input, { ...init, headers });
+  };
+}
+
 export function getAdminClient(): SupabaseClient {
   const key = serverSecret("SUPABASE_SECRET_KEY");
   const url = adminTargetUrl();
@@ -44,6 +60,7 @@ export function getAdminClient(): SupabaseClient {
       key,
       client: createClient(url, key, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        global: { fetch: apiKeyOnlyFetch(key) },
       }),
     };
   }
