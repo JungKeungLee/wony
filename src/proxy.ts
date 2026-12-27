@@ -65,7 +65,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isEndingVideoPath(pathname)) {
+  if (isEndingVideoPath(pathname) || isPeopleImagePath(pathname)) {
     return serveEndingVideo(request);
   }
 
@@ -165,6 +165,13 @@ function isEndingVideoPath(pathname: string): boolean {
   return pathname.startsWith(ENDING_VIDEO_PREFIX);
 }
 
+/** 히든 페이지 인물 이미지도 엔딩 영상과 같은 규칙(정식 공개 전에는 미리보기 쿠키가 있어야 응답)을 따른다. */
+const PEOPLE_IMAGE_PREFIX = "/images/people/";
+
+function isPeopleImagePath(pathname: string): boolean {
+  return pathname.startsWith(PEOPLE_IMAGE_PREFIX);
+}
+
 async function serveEndingVideo(request: NextRequest): Promise<Response> {
   const isPublic = getServerLaunchPhase() === "public";
   const authorized =
@@ -195,7 +202,10 @@ async function serveEndingVideo(request: NextRequest): Promise<Response> {
 
   const responseHeaders = new Headers(assetResponse.headers);
   if (!isPublic) {
-    responseHeaders.set("Cache-Control", "private, max-age=0, must-revalidate");
+    responseHeaders.set(
+      "Cache-Control",
+      isPeopleImagePath(request.nextUrl.pathname) ? "private, max-age=86400" : "private, max-age=0, must-revalidate"
+    );
     responseHeaders.set("Vary", "Cookie");
   }
   return new Response(request.method === "HEAD" ? null : assetResponse.body, {
