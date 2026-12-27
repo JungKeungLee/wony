@@ -471,7 +471,8 @@ html[data-stage][data-cursor-idle] {
 @keyframes pp-cam-l { from { transform: scale(1.07) translate3d(1.6%, 0.6%, 0); } to { transform: scale(1) translate3d(-1.2%, 0, 0); } }
 @keyframes pp-cam-r { from { transform: scale(1.07) translate3d(-1.6%, 0.6%, 0); } to { transform: scale(1) translate3d(1.2%, 0, 0); } }
 
-.pp-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 2.2rem; max-width: 1180px; }
+/* 줄 너비 = 그 장면의 한 줄 인원(--pp-cols)만큼, 긴 닉네임용 여유는 카드 하나 폭보다 작게 */
+.pp-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 2.2rem; max-width: min(1180px, calc(var(--pp-cols, 7) * (128px + 2.2rem) - 2.2rem + 64px)); }
 .pp-card { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; opacity: 0; animation: pp-card-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 @keyframes pp-card-in { 0% { opacity: 0; transform: translateY(14px) scale(0.86); filter: brightness(1.8) blur(4px); } 60% { opacity: 1; filter: brightness(1.15) blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
 .pp-face {
@@ -509,7 +510,7 @@ html[data-stage][data-cursor-idle] {
 @keyframes pp-dot-in { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 639px) {
-  .pp-row { gap: 1.1rem 1rem; max-width: 92vw; }
+  .pp-row { gap: 1.1rem 1rem; max-width: min(92vw, calc(var(--pp-cols-mo, 4) * (76px + 1rem) - 1rem + 40px)); }
   .pp-face { width: 76px; height: 76px; }
   .pp-name { font-size: 0.78rem; }
   .pp-gbox { width: min(94vw, calc((100svh - 11rem) * 9 / 16)); aspect-ratio: 9 / 16; }

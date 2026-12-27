@@ -21,6 +21,11 @@ const REDUCED: Timing = { intro: 1500, current: 3000, former: 3500, group: 2200,
 
 const SCENES = HIDDEN_PEOPLE_SCENES;
 /** 콘텐츠 장면은 8명을 넘으면 한 명당 220ms(축소 모션은 110ms)씩 더 머문다 - 얼굴이 다 떠오른 뒤에도 이름을 읽을 시간을 둔다. */
+/* 한 줄 최대 인원(PC 7·모바일 4)은 그대로 두고 줄마다 고르게 나눈다 - 8명은 7+1 대신 4+4, 12명은 6+6, 모바일 9명은 3×3 */
+function balancedCols(n: number, max: number) {
+  return Math.ceil(n / Math.ceil(n / max));
+}
+
 function sceneMs(scene: HiddenPeopleScene, t: Timing, reduced: boolean) {
   if (scene.kind === "current") return t.current;
   if (scene.kind === "former") return t.former;
@@ -250,7 +255,10 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
                   {scene.subtitle}
                 </p>
               </div>
-              <ul className="pp-row">
+              <ul
+                className="pp-row"
+                style={{ "--pp-cols": balancedCols(scene.people.length, 7), "--pp-cols-mo": balancedCols(scene.people.length, 4) } as CSSProperties}
+              >
                 {scene.people.map((p, i) => (
                   <li
                     key={p.name}
