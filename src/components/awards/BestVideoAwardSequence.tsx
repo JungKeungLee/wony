@@ -11,7 +11,7 @@ import {
 } from "@/lib/videoPlatform";
 import { useMusic } from "@/context/MusicContext";
 import { pickRankedVideos } from "./rankedVideos";
-import { shouldUseSoopPopup, useSoopPopupPlayer } from "@/components/videos/SoopPopupPlayer";
+import { shouldUseSoopPopup, soopStopPlayback, useSoopPopupPlayer } from "@/components/videos/SoopPopupPlayer";
 
 type Stage =
   | "intro"
@@ -429,6 +429,7 @@ export default function BestVideoAwardSequence({
       soopPopup.open(first);
       return;
     }
+    soopStopPlayback(); // SOOP 재생 창과 겹쳐 두 소리가 나지 않게
     setIsPlaybackOpen(true);
   }
   const hasStartedRef = useRef(false);

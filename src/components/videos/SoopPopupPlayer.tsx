@@ -153,9 +153,31 @@ export function soopStandby() {
   try {
     popupWin!.location.href = window.location.origin + STANDBY_PATH;
   } catch {
-    /* 무시 */
+    // 대기 화면으로 보낼 수 없으면 SOOP 재생이 남지 않도록 창을 닫는다.
+    soopClosePopup();
+    return;
   }
   setPopupState({ ...popupState, status: "standby" });
+  // 브라우저가 이 이동을 막았는지 확인한다 - 대기 화면(같은 사이트)이면 창 문서를 읽을 수 있고, 아직 SOOP이면 읽을 수
+  // 없다. 막혔으면 SOOP 소리가 남지 않도록 창을 닫는다.
+  // 대기 화면 로딩이 느릴 수 있으니 몇 번 나눠 확인하고, 끝까지 SOOP에 머물러 있을 때만 닫는다.
+  const win = popupWin;
+  const check = (attempt: number) => {
+    if (popupWin !== win || popupState?.status !== "standby" || !win || win.closed) return;
+    try {
+      void win.document.title;
+    } catch {
+      if (attempt < 3) window.setTimeout(() => check(attempt + 1), 2500);
+      else soopClosePopup();
+    }
+  };
+  window.setTimeout(() => check(1), 3000);
+}
+
+/** 다른 화면(YouTube 재생 등)이 소리를 내기 전에 부른다 - 어느 화면이 연 것이든 SOOP 재생을 멈춘다(창은 대기 화면으로). */
+export function soopStopPlayback() {
+  if (popupState?.status === "playing") soopStandby();
+  else if (popupState?.status === "blocked") setPopupState(null);
 }
 
 /** 재생 창을 닫는다. */

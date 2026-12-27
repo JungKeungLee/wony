@@ -10,7 +10,7 @@ import type { VideoItem } from "@/lib/types";
 import VideoCard from "./VideoCard";
 import VideoModal from "./VideoModal";
 import BestClipsSection from "./BestClipsSection";
-import { shouldUseSoopPopup, soopStandby, useSoopPopupPlayer } from "./SoopPopupPlayer";
+import { shouldUseSoopPopup, soopStopPlayback, useSoopPopupPlayer } from "./SoopPopupPlayer";
 import StatusToast from "@/components/ui/StatusToast";
 import SubmissionGate from "@/components/ui/SubmissionGate";
 import ChapterNote from "@/components/narrative/ChapterNote";
@@ -108,7 +108,7 @@ export default function VideoGrid() {
   /** 감상 화면에서 보여줄 영상이 바뀔 때 재생 창도 맞춘다 - SOOP이면 같은 창에서 주소만 바꾸고, 아니면 대기 화면으로. */
   function syncSoopPopup(video: VideoItem | null) {
     if (video && shouldUseSoopPopup(video)) soopPopup.open(video);
-    else if (soopPopup.state?.owner === soopPopup.owner) soopStandby();
+    else soopStopPlayback();
   }
 
   function selectMonth(month: number | null) {
@@ -273,6 +273,7 @@ export default function VideoGrid() {
           syncSoopPopup(null);
           setActiveVideo(null);
         }}
+        onCloseStart={soopStopPlayback}
         onNavigate={(i) => {
           syncSoopPopup(modalList[i] ?? null);
           setOpenOrigin(null);

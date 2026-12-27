@@ -36,6 +36,8 @@ interface VideoModalProps {
   onStagePopup?: (video: VideoItem) => void;
   /** 무대 모드 SOOP 재생 창 상태(감상 화면 스크린에 재생 중·차단 안내를 그린다). */
   soopState?: SoopPopupState;
+  /** 닫기를 누른 그 순간(닫힘 연출 전) - 무대 모드 SOOP 재생 창을 사용자 입력 안에서 바로 멈추는 데 쓴다. */
+  onCloseStart?: () => void;
 }
 
 /** 연출 타이밍(초). */
@@ -102,7 +104,7 @@ function findVisibleCardScreen(id: string): DOMRect | null {
  * 열리고, 닫으면 스크린이 목록의 카드 자리로 돌아간다. 재생은 기존처럼 플레이어에서 직접 시작한다
  * (자동재생 없음). 모션 줄이기면 효과 없이 바로 보여준다.
  */
-export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated, onStagePopup, soopState = null }: VideoModalProps) {
+export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated, onStagePopup, soopState = null, onCloseStart }: VideoModalProps) {
   const video = index !== null ? videos[index] : null;
   const open = video !== null && index !== null;
   const instant = useInstantMotion();
@@ -186,6 +188,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
 
   function closeModal() {
     if (!video || closing) return;
+    onCloseStart?.();
     setConfirmOpen(false);
     setDeleteError("");
     if (fsMode !== "none") exitFullscreen();

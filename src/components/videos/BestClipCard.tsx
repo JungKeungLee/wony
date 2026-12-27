@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getPlatformBadge, getVideoEmbedUrl, resolveVideoThumbnail } from "@/lib/videoPlatform";
 import { usePauseMusicWhile } from "@/context/MusicContext";
-import { shouldUseSoopPopup, useSoopPopupPlayer } from "./SoopPopupPlayer";
+import { shouldUseSoopPopup, soopStopPlayback, useSoopPopupPlayer } from "./SoopPopupPlayer";
 import { useInstantMotion } from "@/lib/useInstantMotion";
 import { getCategoryLabel } from "@/lib/videoCategory";
 import { VIDEO_VOTING_ENABLED } from "@/lib/constants";
@@ -59,8 +59,11 @@ export default function BestClipCard({ video, rank, onOpen, showVoteButton = tru
       onOpen();
       return;
     }
+    soopStopPlayback(); // SOOP 재생 창과 겹쳐 두 소리가 나지 않게
     setPlaying(true);
   }
+  // 반대로 SOOP 재생 창이 재생을 시작하면 이 카드의 제자리 재생은 멈춘다.
+  if (playing && soopPopup.state?.status === "playing") setPlaying(false);
 
   const thumbnailBox = (
     <>
