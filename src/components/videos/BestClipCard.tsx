@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getPlatformBadge, getVideoEmbedUrl, resolveVideoThumbnail } from "@/lib/videoPlatform";
 import { usePauseMusicWhile } from "@/context/MusicContext";
+import { shouldUseSoopPopup, useSoopPopupPlayer } from "./SoopPopupPlayer";
 import { useInstantMotion } from "@/lib/useInstantMotion";
 import { getCategoryLabel } from "@/lib/videoCategory";
 import { VIDEO_VOTING_ENABLED } from "@/lib/constants";
@@ -41,6 +42,7 @@ export default function BestClipCard({ video, rank, onOpen, showVoteButton = tru
   const embedUrl = inlinePlay ? inlineEmbedUrl(video) : null;
   // 기존 영상 모달과 같은 방식: 재생하는 동안 BGM을 잠시 멈추고, 멈추면(또는 페이지를 떠나면) 되돌린다.
   usePauseMusicWhile(playing, { outMs: 900, inMs: 1400 });
+  const soopPopup = useSoopPopupPlayer();
 
   function openModal() {
     setPlaying(false);
@@ -48,6 +50,11 @@ export default function BestClipCard({ video, rank, onOpen, showVoteButton = tru
   }
 
   function playInline() {
+    // 무대 모드 SOOP은 제자리 재생 대신 공식 플레이어 팝업(퀵뷰 로그인 유지)
+    if (shouldUseSoopPopup(video)) {
+      soopPopup.open(video);
+      return;
+    }
     if (!embedUrl) {
       onOpen();
       return;
@@ -169,6 +176,7 @@ export default function BestClipCard({ video, rank, onOpen, showVoteButton = tru
           <VoteButton videoId={video.id} />
         </div>
       )}
+      {soopPopup.layer}
     </motion.div>
   );
 }

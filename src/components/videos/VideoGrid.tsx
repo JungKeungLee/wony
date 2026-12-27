@@ -10,6 +10,7 @@ import type { VideoItem } from "@/lib/types";
 import VideoCard from "./VideoCard";
 import VideoModal from "./VideoModal";
 import BestClipsSection from "./BestClipsSection";
+import { shouldUseSoopPopup, useSoopPopupPlayer } from "./SoopPopupPlayer";
 import StatusToast from "@/components/ui/StatusToast";
 import SubmissionGate from "@/components/ui/SubmissionGate";
 import ChapterNote from "@/components/narrative/ChapterNote";
@@ -102,12 +103,20 @@ export default function VideoGrid() {
     };
   }, []);
 
+  // 영상 모달이 열려 있으면 BGM은 모달이 이미 멈춰 두었으므로 팝업 레이어는 건드리지 않는다.
+  const soopPopup = useSoopPopupPlayer({ pauseMusic: activeVideo === null });
+
   function selectMonth(month: number | null) {
     setSelectedMonth(month);
     setActiveVideo(null);
   }
 
   function openVideo(list: VideoItem[], video: VideoItem, origin: DOMRect | null = null) {
+    // 무대 모드의 SOOP 영상은 공식 플레이어 팝업으로(퀵뷰 로그인 유지). 목록·스크롤 위치는 그대로 둔다.
+    if (shouldUseSoopPopup(video)) {
+      soopPopup.open(video);
+      return;
+    }
     setModalList(list);
     setOpenOrigin(origin);
     setActiveVideo(video);
@@ -266,8 +275,10 @@ export default function VideoGrid() {
         }}
         onDeleted={handleVideoDeleted}
         onUpdated={handleVideoUpdated}
+        onStagePopup={soopPopup.open}
       />
       <StatusToast message={statusMessage} onDismiss={() => setStatusMessage(null)} />
+      {soopPopup.layer}
     </>
   );
 }

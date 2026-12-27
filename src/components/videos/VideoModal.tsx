@@ -19,6 +19,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import VideoEditForm from "./VideoEditForm";
 import VoteButton from "./VoteButton";
 import { usePauseMusicWhile } from "@/context/MusicContext";
+import { shouldUseSoopPopup } from "./SoopPopupPlayer";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 
@@ -31,6 +32,8 @@ interface VideoModalProps {
   onNavigate: (index: number) => void;
   onDeleted: (id: string) => void;
   onUpdated: (updated: VideoItem) => void;
+  /** 무대 모드 SOOP 팝업 재생 - 있으면 무대 모드에서 SOOP 영상은 화면 안 재생 대신 이 버튼으로 공식 플레이어 팝업을 연다. */
+  onStagePopup?: (video: VideoItem) => void;
 }
 
 /** 연출 타이밍(초). */
@@ -97,7 +100,7 @@ function findVisibleCardScreen(id: string): DOMRect | null {
  * 열리고, 닫으면 스크린이 목록의 카드 자리로 돌아간다. 재생은 기존처럼 플레이어에서 직접 시작한다
  * (자동재생 없음). 모션 줄이기면 효과 없이 바로 보여준다.
  */
-export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated }: VideoModalProps) {
+export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated, onStagePopup }: VideoModalProps) {
   const video = index !== null ? videos[index] : null;
   const open = video !== null && index !== null;
   const instant = useInstantMotion();
@@ -377,6 +380,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
                   direction={direction}
                   info={info}
                   cssFullscreen={fsMode === "css"}
+                  onStagePopup={onStagePopup}
                   onScreenEl={(el) => {
                     fsTargetRef.current = el;
                   }}
@@ -479,8 +483,10 @@ function ScreenStage({
   direction,
   info,
   cssFullscreen,
+  onStagePopup,
   onScreenEl,
 }: {
+  onStagePopup?: (video: VideoItem) => void;
   video: VideoItem;
   origin: DOMRect | null;
   closing: { target: DOMRect | null } | null;
@@ -492,7 +498,9 @@ function ScreenStage({
   cssFullscreen: boolean;
   onScreenEl: (el: HTMLDivElement | null) => void;
 }) {
-  const embedUrl = getVideoEmbedUrl(video.platform, video.video_id);
+  // 무대 모드 SOOP 영상(이전·다음으로 넘어온 경우 포함)은 화면 안 재생 대신 공식 플레이어 팝업 버튼을 보여준다.
+  const [stagePopup] = useState(() => Boolean(onStagePopup) && shouldUseSoopPopup(video));
+  const embedUrl = stagePopup ? null : getVideoEmbedUrl(video.platform, video.video_id);
   const thumbnail = resolveVideoThumbnail(video);
   const [hasThumbError, setHasThumbError] = useState(false);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
@@ -668,14 +676,24 @@ function ScreenStage({
                     ) : (
                       <span className="text-3xl text-star/50">▶</span>
                     )}
-                    <a
-                      href={getVideoWatchUrl(video.platform, video.video_id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="border border-text-soft/40 px-6 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
-                    >
-                      {getWatchButtonLabel(video.platform)}
-                    </a>
+                    {stagePopup && onStagePopup ? (
+                      <button
+                        type="button"
+                        onClick={() => onStagePopup(video)}
+                        className="border border-star/50 px-6 py-3 text-sm tracking-[0.2em] text-star transition-colors hover:border-star hover:bg-star/10"
+                      >
+                        ▶ SOOP 공식 플레이어로 재생
+                      </button>
+                    ) : (
+                      <a
+                        href={getVideoWatchUrl(video.platform, video.video_id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="border border-text-soft/40 px-6 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
+                      >
+                        {getWatchButtonLabel(video.platform)}
+                      </a>
+                    )}
                   </div>
                 )}
               </motion.div>

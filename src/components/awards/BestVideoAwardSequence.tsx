@@ -11,6 +11,7 @@ import {
 } from "@/lib/videoPlatform";
 import { useMusic } from "@/context/MusicContext";
 import { pickRankedVideos } from "./rankedVideos";
+import { shouldUseSoopPopup, useSoopPopupPlayer } from "@/components/videos/SoopPopupPlayer";
 
 type Stage =
   | "intro"
@@ -421,6 +422,15 @@ export default function BestVideoAwardSequence({
   const prefersReducedMotion = useReducedMotion();
   const [stage, setStage] = useState<Stage>(prefersReducedMotion ? FINAL_STAGE : "intro");
   const [isPlaybackOpen, setIsPlaybackOpen] = useState(false);
+  // 무대 모드의 SOOP 1위 영상은 공식 플레이어 팝업으로(퀵뷰 로그인 유지), 그 밖에는 기존 재생 오버레이.
+  const soopPopup = useSoopPopupPlayer();
+  function openWinner() {
+    if (first && shouldUseSoopPopup(first)) {
+      soopPopup.open(first);
+      return;
+    }
+    setIsPlaybackOpen(true);
+  }
   const hasStartedRef = useRef(false);
   const timerIdsRef = useRef<number[]>([]);
 
@@ -536,7 +546,7 @@ export default function BestVideoAwardSequence({
           <div className="flex w-full flex-col items-center gap-10">
             <RankCard label="3RD PLACE" video={third} tier="calm" />
             <RankCard label="2ND PLACE" video={second} tier="strong" />
-            <RankCard label="1ST PLACE" video={first} tier="winner" onOpen={() => setIsPlaybackOpen(true)} />
+            <RankCard label="1ST PLACE" video={first} tier="winner" onOpen={() => openWinner()} />
             {onClose && (
               <button
                 type="button"
@@ -625,7 +635,7 @@ export default function BestVideoAwardSequence({
                   label="1ST PLACE"
                   video={first}
                   tier="winner"
-                  onOpen={first ? () => setIsPlaybackOpen(true) : undefined}
+                  onOpen={first ? () => openWinner() : undefined}
                 />
                 <motion.p
                   initial={{ opacity: 0, y: 6 }}
@@ -658,6 +668,7 @@ export default function BestVideoAwardSequence({
           <WinnerPlaybackModal video={first} onClose={() => setIsPlaybackOpen(false)} />
         )}
       </AnimatePresence>
+      {soopPopup.layer}
     </div>
   );
 }
