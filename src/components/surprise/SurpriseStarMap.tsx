@@ -69,7 +69,7 @@ export default function SurpriseStarMap({ onInteract }: SurpriseStarMapProps) {
         <span className="font-display text-[10px] tracking-[0.5em] text-star/80 sm:text-xs">WITH US IN 2026</span>
         <h2 className="caption-legible break-keep font-serif-kr text-xl text-text sm:text-3xl">함께 빛난 우리의 별들</h2>
         <p className="break-keep font-serif-kr text-xs leading-relaxed text-text-soft sm:text-sm">
-          별 하나하나가 2026년의 워니와 함께한 한 사람입니다.
+          별 하나하나가 2026년을 워니와 함께한 한 사람입니다.
           <br />
           별을 눌러 그 이름을 만나 보세요.
         </p>
