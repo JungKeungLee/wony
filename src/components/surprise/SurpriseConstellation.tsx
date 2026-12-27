@@ -75,6 +75,24 @@ const DEPTH_LAYERS = [
   })),
 }));
 
+/**
+ * 그 달 자막이 다 떠오른 뒤 잠시(0.4초) 온전히 머물도록, 문구 길이에 맞춰 그 달에 머무는 시간을 정한다(최소는 기존 1.65초).
+ * 새 자막은 앞 달 자막이 흐려지며 사라진 뒤(0.35초, mode="wait") 나타나고, 글자는 150ms 뒤부터 40ms 간격으로
+ * 600ms씩 떠오른다(아래 RevealChars·exit 설정과 같은 값).
+ */
+const CAPTION_EXIT = 350;
+const CAPTION_DELAY = 150;
+const CAPTION_STEP = 40;
+const CAPTION_DUR = 600;
+const CAPTION_HOLD = 400;
+function monthHold(step: number, t: Timing, reduced: boolean) {
+  if (reduced) return t.month;
+  const quote = TIMELINE_DATA.find((m) => m.month === step + 1)?.quote ?? "";
+  const chars = quote.replace(/\s/g, "").length;
+  const swap = step > 0 ? CAPTION_EXIT : 0;
+  return Math.max(t.month, swap + CAPTION_DELAY + Math.max(0, chars - 1) * CAPTION_STEP + CAPTION_DUR + CAPTION_HOLD);
+}
+
 const MONTH_ABBR = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
 interface SurpriseConstellationProps {
@@ -92,7 +110,7 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
     if (step >= LAST) return;
     const wait =
       step === -1 ? t.intro
-      : step <= 11 ? t.month
+      : step <= 11 ? monthHold(step, t, reduced)
       : step === 12 ? t.connect
       : step === 13 ? t.name
       : step === 14 ? t.wony
@@ -100,7 +118,7 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
       : t.fade;
     const id = window.setTimeout(() => setStep((s) => s + 1), wait);
     return () => window.clearTimeout(id);
-  }, [step, t]);
+  }, [step, t, reduced]);
 
   useEffect(() => {
     if (step === LAST) onComplete();
@@ -230,14 +248,14 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
               key={current.month}
               initial={{ opacity: 1 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0, filter: "blur(6px)", transition: { duration: reduced ? 0.1 : 0.35 } }}
+              exit={{ opacity: 0, filter: "blur(6px)", transition: { duration: reduced ? 0.1 : CAPTION_EXIT / 1000 } }}
               className="flex flex-col items-center gap-2"
             >
               <span className="font-display text-[10px] tracking-[0.5em] sm:text-xs" style={{ color: STAR_COLOR[season] }}>
                 {current.monthLabel}
               </span>
               <p className="caption-legible break-keep font-serif-kr text-sm tracking-[0.08em] text-text-soft sm:text-base">
-                <RevealChars text={current.quote} delayMs={reduced ? 0 : 150} stepMs={40} durationMs={600} />
+                <RevealChars text={current.quote} delayMs={reduced ? 0 : CAPTION_DELAY} stepMs={CAPTION_STEP} durationMs={CAPTION_DUR} />
               </p>
             </motion.div>
           )}
