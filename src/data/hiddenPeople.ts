@@ -1,7 +1,6 @@
 /**
  * 히든 페이지 "함께 빛난 사람들" 인물 데이터.
- * - 명단: ARCHIVE(일정·태그·코멘트)·VIDEO 제목에서 2026년 함께한 방송인을 찾았다. 현재 꾸한성은 꾸티뉴 방송국 공지(2026-10-26 새 멤버 발표,
- *   이후 변동 공지 없음, 12/27 확인) 기준, 함께였던 꾸한성은 9/6 1주년 포스터·지력사무소 꾸한성 목록 기준. (꾸잔 = 꾸티뉴의 수장 호칭)
+ * - 명단: ARCHIVE(일정·태그·코멘트)·VIDEO 제목에서 2026년 함께한 방송인을 찾았다. 현재 꾸한성은 운영자 확정 명단(2026-12-27: 꾸티뉴·김옥독·야무지·윤타미·모야·만조·야뿌·하루노츠키·다뮤 + 난워니 본인은 제외), 함께였던 꾸한성은 9/6 1주년 포스터·지력사무소 꾸한성 목록 기준. (꾸잔 = 꾸티뉴의 수장 호칭)
  *   "빈시"(워니의 별명)·"한냥"(고래시티 속 워니의 역할)은 다른 방송인이 아니라서 넣지 않았다.
  * - 이미지: 각 방송인의 SOOP 방송국 공식 프로필 이미지(image = SOOP 아이디, public/images/people/{id}.webp, 256px).
  *   user-* 이미지는 SOOP 프로필이 대표 이미지로 맞지 않아 운영자가 직접 받은 캐릭터 이미지(원본은 비공개 보관).
@@ -26,11 +25,11 @@ export const HIDDEN_PEOPLE_SCENES: HiddenPeopleScene[] = [
       { name: "김옥독", image: "niniru" },
       { name: "야무지", image: "land4968" },
       { name: "윤타미", image: "dbsthdus111" },
-      { name: "서라0", image: "o0opha" },
       { name: "모야", image: "neul0908" },
       { name: "만조", image: "tadis6997" },
       { name: "야뿌", image: "ekrekrnfl9" },
       { name: "하루노츠키", image: "user-harunotsuki" },
+      { name: "다뮤", image: "user-damyu" },
     ],
   },
   {
@@ -39,10 +38,10 @@ export const HIDDEN_PEOPLE_SCENES: HiddenPeopleScene[] = [
     subtitle: "함께였던 꾸한성",
     people: [
       { name: "엔쥬", image: "northpole" },
+      { name: "서라0", image: "o0opha" },
       { name: "바먀", image: "user-bamya" },
       { name: "리카", image: "lika07" },
       { name: "냥쏘", image: "leesoi34" },
-      { name: "다뮤", image: "user-damyu" },
       { name: "딴딴2당", image: "dbsk0708" },
       { name: "소심해", image: "user-sosimhae" },
       { name: "임민트", image: "mint616" },
@@ -154,7 +153,7 @@ export const HIDDEN_PEOPLE_SCENES: HiddenPeopleScene[] = [
     title: "서버와 대회를 열어준 사람들",
     subtitle: "그냥서버 · GDD · 오퍼레이션 M · 크루대전",
     people: [
-      { name: "춘봉", image: "chunbongtv" },
+      { name: "춘봉", image: "user-chunbong" },
       { name: "파이브", image: "imsofive" },
       { name: "챈나", image: "chaenna02" },
       { name: "민결희", image: "mingyeolhee" },
