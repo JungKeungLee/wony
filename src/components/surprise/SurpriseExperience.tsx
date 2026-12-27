@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import SurpriseOpening from "./SurpriseOpening";
 import SurpriseIntro from "./SurpriseIntro";
-import SurpriseMontage from "./SurpriseMontage";
+import SurpriseConstellation from "./SurpriseConstellation";
 import SurpriseMessage from "./SurpriseMessage";
 import SurpriseMemories from "./SurpriseMemories";
 import SurpriseMessageStars from "./SurpriseMessageStars";
@@ -126,7 +126,7 @@ export default function SurpriseExperience() {
     <main className="relative">
       {!introDone && <SurpriseOpening onComplete={() => setIntroDone(true)} />}
       {introDone && !montageDone && (
-        <SurpriseMontage onComplete={() => setMontageDone(true)} />
+        <SurpriseConstellation onComplete={() => setMontageDone(true)} />
       )}
 
       <SurpriseIntro ready={introDone} />

@@ -381,3 +381,37 @@ html[data-stage][data-cursor-idle] {
   .fanart-mstar.is-formed .fanart-mstar-tile, .fanart-mstar.is-formed .fanart-mstar-dust,
   .fanart-mstar-body, .fanart-mstar-hint { animation: none; }
 }
+
+/* ── 히든 페이지 "열두 달의 별자리" (SurpriseConstellation) ── */
+.mc-light { position: absolute; inset: 0; pointer-events: none; transition: opacity 2.4s ease-in-out; }
+.mc-light-winter { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(96, 136, 230, 0.2), transparent 70%); }
+.mc-light-spring { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(232, 140, 184, 0.17), transparent 70%); }
+.mc-light-summer { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(72, 196, 176, 0.15), transparent 70%); }
+.mc-light-autumn { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(232, 150, 72, 0.17), transparent 70%); }
+.mc-light-gold { background: radial-gradient(ellipse 75% 60% at 50% 42%, rgba(244, 207, 138, 0.2), transparent 72%); }
+.mc-dust { position: absolute; border-radius: 9999px; background: #fff; opacity: 0.15; animation: mc-twinkle 5s ease-in-out infinite; }
+@keyframes mc-twinkle { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.55; } }
+.mc-star {
+  display: block; border-radius: 9999px; background: var(--mc-color);
+  box-shadow: 0 0 6px 1px var(--mc-color), 0 0 18px 4px color-mix(in srgb, var(--mc-color) 45%, transparent);
+  opacity: 0; transform: scale(0.2);
+  transition: opacity 0.9s ease-out, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 1.6s, box-shadow 1.6s;
+}
+.mc-star.is-lit { opacity: 1; transform: scale(1); }
+.mc-star.is-current { animation: mc-flare 1.6s ease-out; }
+.mc-star.is-lit:not(.is-current) { animation: mc-scint 4.5s ease-in-out infinite; }
+.mc-star.is-gold { box-shadow: 0 0 8px 2px var(--mc-color), 0 0 26px 8px color-mix(in srgb, var(--mc-color) 50%, transparent); }
+@keyframes mc-flare { 0% { transform: scale(0.2); filter: brightness(2.2); } 35% { transform: scale(1.8); filter: brightness(1.8); } 100% { transform: scale(1); filter: brightness(1); } }
+@keyframes mc-scint { 0%, 100% { filter: brightness(1); } 45% { filter: brightness(1.35); } 60% { filter: brightness(0.85); } }
+.mc-label {
+  position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%);
+  font-size: 9px; letter-spacing: 0.3em; white-space: nowrap; opacity: 0; transition: opacity 1.2s ease-out 0.3s, color 1.6s;
+}
+.mc-label.is-lit { opacity: 0.55; }
+.mc-line { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.85; filter: drop-shadow(0 0 3px rgba(244, 207, 138, 0.8)); transition-property: stroke-dashoffset; transition-timing-function: ease-in-out; }
+.mc-line.is-drawn { stroke-dashoffset: 0; }
+@media (max-width: 639px) { .mc-label { font-size: 7px; letter-spacing: 0.2em; margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .mc-light, .mc-star, .mc-label { transition-duration: 0.2s; }
+  .mc-dust, .mc-star.is-current, .mc-star.is-lit:not(.is-current) { animation: none; }
+}
