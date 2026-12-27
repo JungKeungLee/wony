@@ -6,9 +6,9 @@ import { HIDDEN_PEOPLE_SCENES } from "@/data/hiddenPeople";
 import { GALAXY_MO, GALAXY_PC, PersonFace } from "./SurprisePeople";
 
 /**
- * 히든 페이지 "함께 빛난 아흔 개의 별" - 오프닝 연출 마지막 은하수(SurprisePeople)와 같은 자리·같은 띠 모양으로
- * 90개의 별을 다시 띄우고, 별 하나를 누르면 그 별이 상징하는 방송인의 프로필과 닉네임을 보여준다.
- * [아흔 명 모두 보기]로 전원을 장면(꾸한성·콘텐츠)별로 따로 감상할 수 있다.
+ * 히든 페이지 "함께 빛난 우리의 별들" - 오프닝 연출 마지막 은하수(SurprisePeople)와 같은 명단·같은 자리·같은 띠 모양으로
+ * 함께한 사람 수만큼 별을 다시 띄우고, 별 하나를 누르면 그 별이 상징하는 방송인의 프로필과 닉네임을 보여준다.
+ * [모든 별 보기]로 전원을 장면(꾸한성·콘텐츠)별로 따로 감상할 수 있다. 인원수는 명단에서 자동으로 센다.
  * - 별은 이미지 없이 빛점으로만 그린다. 프로필 이미지는 별을 누르거나 전체 보기를 열 때만 받는다.
  * - 반짝임은 opacity 키프레임(합성 스레드)만 쓰고, 화면 밖에 있을 때는 멈춘다.
  * - 무대 모드 자동 스크롤 중에 별을 누르거나 전체 보기를 열면 onInteract로 자동 스크롤을 멈춘다(재개는 진행자가).
@@ -67,7 +67,7 @@ export default function SurpriseStarMap({ onInteract }: SurpriseStarMapProps) {
         className="flex flex-col items-center gap-3"
       >
         <span className="font-display text-[10px] tracking-[0.5em] text-star/80 sm:text-xs">WITH US IN 2026</span>
-        <h2 className="caption-legible break-keep font-serif-kr text-xl text-text sm:text-3xl">함께 빛난 아흔 개의 별</h2>
+        <h2 className="caption-legible break-keep font-serif-kr text-xl text-text sm:text-3xl">함께 빛난 우리의 별들</h2>
         <p className="break-keep font-serif-kr text-xs leading-relaxed text-text-soft sm:text-sm">
           별 하나하나가 2026년의 워니와 함께한 한 사람입니다.
           <br />
@@ -142,7 +142,7 @@ export default function SurpriseStarMap({ onInteract }: SurpriseStarMapProps) {
         onClick={openAll}
         className="border border-star/40 px-8 py-3 font-serif-kr text-sm tracking-[0.15em] text-text transition-colors hover:border-star hover:text-star"
       >
-        아흔 명 모두 보기 ✦
+        모든 별 보기 ✦
       </button>
 
       {allOpen && <AllPeople onClose={() => setAllOpen(false)} />}
@@ -150,7 +150,7 @@ export default function SurpriseStarMap({ onInteract }: SurpriseStarMapProps) {
   );
 }
 
-/** 90명 전체 보기 - 장면(꾸한성·콘텐츠)별로 얼굴과 이름을 모아 보여준다. 이미지는 보일 때 받는다(loading="lazy"). */
+/** 전체 보기 - 장면(꾸한성·콘텐츠)별로 얼굴과 이름을 모아 보여준다. 이미지는 보일 때 받는다(loading="lazy"). */
 function AllPeople({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -173,7 +173,7 @@ function AllPeople({ onClose }: { onClose: () => void }) {
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="함께 빛난 아흔 명"
+      aria-label="함께 빛난 우리의 별들"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35 }}
@@ -183,7 +183,7 @@ function AllPeople({ onClose }: { onClose: () => void }) {
       }}
     >
       <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-[#04050b] px-4 py-4 sm:px-8">
-        <span className="font-display text-[10px] tracking-[0.45em] text-star/80 sm:text-xs">WITH US IN 2026 · 90</span>
+        <span className="font-display text-[10px] tracking-[0.45em] text-star/80 sm:text-xs">WITH US IN 2026 · {PEOPLE.length}</span>
         <button
           ref={closeRef}
           type="button"

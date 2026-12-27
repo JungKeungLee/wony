@@ -5,7 +5,9 @@
  * - 이미지: 각 방송인의 SOOP 방송국 공식 프로필 이미지(image = SOOP 아이디, public/images/people/{id}.webp, 256px).
  *   user-* 이미지는 SOOP 프로필이 대표 이미지로 맞지 않아 운영자가 직접 받은 캐릭터 이미지(원본은 비공개 보관).
  *   image가 null이거나 불러오지 못하면 이름과 별빛으로 보여준다(동명 계정 판별 불가·대표 이미지 부적합 등).
- * - 장면은 실제 함께한 콘텐츠를 기준으로 묶었다. 한 사람은 한 장면에만 나온다.
+ * - 아바타요·SBO 타요 스타포스 팀원은 운영자 제공 명단(2026-12-28) 기준. 태극은 방송인이 아닌 SBO 코치라 SOOP 프로필이 없어 별빛으로 보여준다.
+ * - 장면은 실제 함께한 콘텐츠를 기준으로 묶었다. 한 사람은 한 장면에만 나온다(두 팀에 모두 있는 사람은 한쪽에만).
+ * - 인원수는 이 목록에서 자동으로 센다 - 화면 문구에 고정 숫자를 쓰지 않는다.
  */
 export type HiddenPerson = { name: string; image: string | null };
 export type HiddenPeopleScene = {
@@ -55,15 +57,36 @@ export const HIDDEN_PEOPLE_SCENES: HiddenPeopleScene[] = [
   },
   {
     kind: "group",
-    title: "아바타요 · 타요 스타포스",
-    subtitle: "SBO 우승 · 가야대 · 워니의 숲",
+    title: "아바타요",
+    subtitle: "릴동파 · 가야대 · 워니의 숲",
     people: [
       { name: "타요", image: "b13246" },
-      { name: "고세구", image: "gosegu2" },
       { name: "비챤", image: "viichan6" },
+      { name: "하로하", image: "haroha" },
+      { name: "진호", image: "jangjh5409" },
+      { name: "S.드라구노프", image: "srgdragunov" },
+      { name: "예다", image: "yeda1224" },
       { name: "빅토리", image: "toryvac" },
       { name: "유샥크", image: "usharko0o0" },
+    ],
+  },
+  {
+    kind: "group",
+    title: "SBO · 타요 스타포스",
+    subtitle: "VR 야구대회 SBO 우승",
+    people: [
+      { name: "고세구", image: "gosegu2" },
       { name: "뽀린걸", image: "bboringirl" },
+      { name: "누눙지", image: "kgoyangyeeee" },
+      { name: "달타", image: "dalta20" },
+      { name: "카린야", image: "calinya" },
+      { name: "플리", image: "plincess" },
+      { name: "한둬얼", image: "qn308dud" },
+      { name: "햇비", image: "htvv2i" },
+      { name: "힌콕", image: "hinqocorv" },
+      { name: "얼그레", image: "earlgre0u0" },
+      { name: "추시우", image: "cjm7000" },
+      { name: "태극", image: null },
     ],
   },
   {
@@ -105,6 +128,7 @@ export const HIDDEN_PEOPLE_SCENES: HiddenPeopleScene[] = [
       { name: "빡쏘", image: "soyoung6056" },
       { name: "감블러", image: "9ambler" },
       { name: "퍼드", image: "reaperd123" },
+      { name: "희또", image: "heeddo0910" },
     ],
   },
   {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { HIDDEN_PEOPLE_SCENES, hiddenPersonImage, type HiddenPerson } from "@/data/hiddenPeople";
+import { HIDDEN_PEOPLE_SCENES, hiddenPersonImage, type HiddenPeopleScene, type HiddenPerson } from "@/data/hiddenPeople";
 import RevealChars from "./RevealChars";
 import { useStarFieldCover } from "@/components/effects/StarField";
 
@@ -20,6 +20,12 @@ const NORMAL: Timing = { intro: 3500, current: 6000, former: 7000, group: 4300, 
 const REDUCED: Timing = { intro: 1500, current: 3000, former: 3500, group: 2200, gather: 600, form: 600, thanks: 3000, fade: 500 };
 
 const SCENES = HIDDEN_PEOPLE_SCENES;
+/** 콘텐츠 장면은 8명을 넘으면 한 명당 220ms(축소 모션은 110ms)씩 더 머문다 - 얼굴이 다 떠오른 뒤에도 이름을 읽을 시간을 둔다. */
+function sceneMs(scene: HiddenPeopleScene, t: Timing, reduced: boolean) {
+  if (scene.kind === "current") return t.current;
+  if (scene.kind === "former") return t.former;
+  return t.group + Math.max(0, scene.people.length - 8) * (reduced ? 110 : 220);
+}
 const N = SCENES.length;
 /** 단계: -1 인트로, 0..N-1 장면, N 흩어진 별로 나타남, N+1 은하수로 모임, N+2 은하수 빛·문구(완성 장면 유지), N+3 밝아지며 사라짐, N+4 끝 */
 const GATHER = N;
@@ -60,9 +66,44 @@ function galaxyPositions(count: number, aspect: number, angleDeg: number, weight
   // 같은 장면 사람끼리 몰리지 않게 순서를 섞는다(고정 순서라 매번 같은 모양).
   return out.map((p, i) => ({ p, k: seeded(i, 9) })).sort((m, n) => m.k - n.k).map((m) => m.p);
 }
-/** PC: 16:9 상자에 완만한 대각선 5줄 / 모바일: 9:16 상자에 가파른 대각선 7줄 */
-export const GALAXY_PC = galaxyPositions(ALL_PEOPLE.length, 16 / 9, 17, [0.6, 0.8, 1, 0.8, 0.6], 1.08, 0.052);
-export const GALAXY_MO = galaxyPositions(ALL_PEOPLE.length, 9 / 16, 58, [0.5, 0.7, 0.85, 1, 0.85, 0.7, 0.5], 1.62, 0.095);
+/**
+ * 겹침 보정: 은하수 자리를 만든 뒤, 얼굴 지름의 MIN_GAP배보다 가까운 두 얼굴만 서로 반씩 밀어내고 상자 안에 둔다.
+ * 인원이 늘어도 얼굴 크기는 그대로 두고 띠 모양을 유지한 채 겹치지 않게 한다(105명 기준 위치 이동 PC 최대 약 5%, 모바일 약 8%).
+ * dot = 얼굴 지름(상자 가로 대비, globals.css의 .pp-dot·.sm-star width와 같은 값).
+ */
+const MIN_GAP = 1.15;
+function relaxPositions(points: Array<[number, number]>, aspect: number, dot: number) {
+  const h = 1 / aspect;
+  const edge = dot * 0.6;
+  const min = dot * MIN_GAP;
+  const p = points.map(([x, y]) => [x / 100, y / 100 / aspect]);
+  for (let iter = 0; iter < 80; iter++) {
+    let moved = false;
+    for (let i = 0; i < p.length; i++) {
+      for (let j = i + 1; j < p.length; j++) {
+        const dx = p[j][0] - p[i][0];
+        const dy = p[j][1] - p[i][1];
+        const d = Math.hypot(dx, dy) || 1e-6;
+        if (d >= min) continue;
+        const k = (min - d) / 2 / d;
+        p[i][0] -= dx * k;
+        p[i][1] -= dy * k;
+        p[j][0] += dx * k;
+        p[j][1] += dy * k;
+        moved = true;
+      }
+    }
+    for (const q of p) {
+      q[0] = Math.min(1 - edge, Math.max(edge, q[0]));
+      q[1] = Math.min(h - edge, Math.max(edge, q[1]));
+    }
+    if (!moved) break;
+  }
+  return p.map(([x, y]) => [x * 100, y * aspect * 100] as [number, number]);
+}
+/** PC: 16:9 상자에 완만한 대각선 5줄 / 모바일: 9:16 상자에 가파른 대각선 7줄 (+ 겹침 보정) */
+export const GALAXY_PC = relaxPositions(galaxyPositions(ALL_PEOPLE.length, 16 / 9, 17, [0.6, 0.8, 1, 0.8, 0.6], 1.08, 0.052), 16 / 9, 0.041);
+export const GALAXY_MO = relaxPositions(galaxyPositions(ALL_PEOPLE.length, 9 / 16, 58, [0.5, 0.7, 0.85, 1, 0.85, 0.7, 0.5], 1.62, 0.095), 9 / 16, 0.084);
 
 function seeded(i: number, n: number) {
   const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453;
@@ -91,7 +132,7 @@ export function preloadHiddenPeopleScenes(indexes: number[]) {
       const img = new window.Image();
       img.decoding = "async";
       img.src = hiddenPersonImage(p.image);
-      // 마지막 W에서 90장이 한꺼번에 뜰 때 빈 원이 보이지 않도록 미리 디코딩
+      // 마지막 은하수에서 전원이 한꺼번에 뜰 때 빈 원이 보이지 않도록 미리 디코딩
       img.decode?.().catch(() => {});
     }
   }
@@ -113,14 +154,14 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
     const scene = step >= 0 && step < N ? SCENES[step] : null;
     const wait =
       step === -1 ? t.intro
-      : scene ? (scene.kind === "current" ? t.current : scene.kind === "former" ? t.former : t.group)
+      : scene ? sceneMs(scene, t, reduced)
       : step === GATHER ? t.gather
       : step === FORM ? t.form
       : step === THANKS ? t.thanks
       : t.fade;
     const id = window.setTimeout(() => setStep((s) => s + 1), wait);
     return () => window.clearTimeout(id);
-  }, [step, t]);
+  }, [step, t, reduced]);
 
   // 다음 두 장면 이미지를 미리 받아 둔다. 마지막 모임 장면 전에는 전원 이미지를 받아 둔다.
   useEffect(() => {
@@ -201,7 +242,7 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
               exit={{ opacity: 0, filter: "blur(8px)", transition: { duration: reduced ? 0.15 : 0.55 } }}
               transition={{ duration: reduced ? 0.15 : 0.5 }}
               className={`pp-cam ${step % 2 ? "pp-cam-r" : "pp-cam-l"} flex w-full flex-col items-center gap-6 sm:gap-9`}
-              style={{ animationDuration: `${(scene.kind === "current" ? t.current : scene.kind === "former" ? t.former : t.group) + 800}ms` }}
+              style={{ animationDuration: `${sceneMs(scene, t, reduced) + 800}ms` }}
             >
               <div className="flex flex-col items-center gap-2">
                 <span className="font-display text-[10px] tracking-[0.45em] text-star/80 sm:text-xs">{scene.title}</span>
@@ -264,7 +305,7 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
                   transition={{ duration: reduced ? 0.2 : 1, ease: "easeOut" }}
                   className="caption-legible flex flex-col items-center gap-1 break-keep font-serif-kr text-base text-text sm:gap-2 sm:text-xl"
                 >
-                  <RevealChars text="함께 빛나 준 아흔 개의 이름이 모여" delayMs={reduced ? 0 : 400} stepMs={55} durationMs={700} />
+                  <RevealChars text="함께 빛나 준 수많은 이름이 모여" delayMs={reduced ? 0 : 400} stepMs={55} durationMs={700} />
                   <RevealChars text="워니의 2026년이라는 은하수가 되었습니다." delayMs={reduced ? 0 : 1700} stepMs={55} durationMs={700} />
                 </motion.p>
               )}

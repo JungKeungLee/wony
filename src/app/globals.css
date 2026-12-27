@@ -524,7 +524,7 @@ html[data-stage][data-cursor-idle] {
   .pp-gbox, .pp-gband.is-bright { animation: none; }
 }
 
-/* 히든 페이지 "함께 빛난 아흔 개의 별"(SurpriseStarMap) - 오프닝 은하수와 같은 자리·같은 띠. 별은 빛점, 누르면 그 사람 */
+/* 히든 페이지 "함께 빛난 우리의 별들"(SurpriseStarMap) - 오프닝 은하수와 같은 자리·같은 띠. 별은 빛점, 누르면 그 사람 */
 .sm-box { width: min(96vw, 1240px); aspect-ratio: 16 / 9; }
 .sm-star {
   position: absolute; left: var(--gx); top: var(--gy); width: 4.1%; aspect-ratio: 1; transform: translate(-50%, -50%);

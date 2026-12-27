@@ -7,11 +7,13 @@ import { motion } from "framer-motion";
  * 히든 페이지 마지막 [HOME으로 돌아가기]를 누르면 나오는 "2026년 연말 결산 영상"(YouTube 일부 공개 영상).
  * - YouTube 플레이어 스크립트·iframe은 이 오버레이가 열릴 때(버튼을 누른 뒤)에만 불러온다.
  * - 버튼 클릭(사용자 동작) 직후에 열리므로 소리와 함께 자동 재생을 시도하고, 브라우저가 막으면 YouTube 재생 버튼이 보인다.
- * - 영상이 끝나면 [HOME으로 돌아가기]·[다시 보기]를 보여준다. 재생 중에도 오른쪽 위 [HOME으로]로 바로 갈 수 있다.
- * - 영상을 불러오지 못하면(삭제·퍼가기 금지 등) 안내와 함께 HOME 버튼만 보여준다.
+ * - 영상이 끝나면 잠시(END_HOME_SECONDS초) 뒤 HOME으로 이동한다. 그 사이 [HOME으로 돌아가기]·[다시 보기](이동 취소)를 고를 수 있다.
+ *   재생 중에도 오른쪽 위 [건너뛰기]로 바로 HOME에 갈 수 있다(Esc도 같다).
+ * - 브라우저가 소리 있는 자동 재생을 막아 PLAY_WATCHDOG_MS 안에 재생이 시작되지 않으면 [영상 재생] 버튼을 띄운다(누르면 재생).
+ * - 영상을 불러오지 못하면(삭제·퍼가기 금지·플레이어 로딩 시간 초과 등) 안내와 함께 HOME 버튼만 보여준다.
  */
 
-type YTPlayer = { playVideo: () => void; seekTo: (s: number, allow: boolean) => void; destroy: () => void };
+type YTPlayer = { playVideo: () => void; seekTo: (s: number, allow: boolean) => void; destroy: () => void; getPlayerState?: () => number };
 type YTNamespace = {
   Player: new (
     el: HTMLElement,
@@ -59,6 +61,13 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 }
 
 const YT_ENDED = 0;
+const YT_PLAYING = 1;
+/** 플레이어 스크립트·영상 준비가 이 시간 안에 끝나지 않으면 불러오기 실패로 본다. */
+const LOAD_TIMEOUT_MS = 15000;
+/** 준비가 끝난 뒤 이 시간 안에 재생이 시작되지 않으면 자동 재생이 막힌 것으로 보고 [영상 재생] 버튼을 띄운다. */
+const PLAY_WATCHDOG_MS = 3500;
+/** 영상이 끝난 뒤 HOME으로 이동하기까지(초). */
+const END_HOME_SECONDS = 5;
 /** 재생 중 입력이 없으면 이 시간 뒤 오른쪽 위 버튼을 숨긴다(영상만 남게). */
 const CONTROLS_IDLE_MS = 2500;
 
@@ -73,6 +82,11 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
   const [ended, setEnded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [needsTap, setNeedsTap] = useState(false);
+  /** 종료 후 HOME 이동까지 남은 초 - null이면 자동 이동하지 않는다(다시 보기를 눌렀을 때). */
+  const [countdown, setCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,9 +100,19 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
           height: "100%",
           playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3 },
           events: {
-            onReady: (e) => e.target.playVideo(),
+            onReady: (e) => {
+              setReady(true);
+              e.target.playVideo();
+            },
             onStateChange: (e) => {
-              if (e.data === YT_ENDED) setEnded(true);
+              if (e.data === YT_PLAYING) {
+                setStarted(true);
+                setNeedsTap(false);
+              }
+              if (e.data === YT_ENDED) {
+                setEnded(true);
+                setCountdown(END_HOME_SECONDS);
+              }
             },
             onError: () => setFailed(true),
           },
@@ -103,6 +127,31 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
       playerRef.current = null;
     };
   }, [videoId]);
+
+  // 불러오기 시간 초과
+  useEffect(() => {
+    if (ready || failed) return;
+    const id = window.setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(id);
+  }, [ready, failed]);
+
+  // 자동 재생이 막혔는지 확인
+  useEffect(() => {
+    if (!ready || started || failed) return;
+    const id = window.setTimeout(() => setNeedsTap(true), PLAY_WATCHDOG_MS);
+    return () => window.clearTimeout(id);
+  }, [ready, started, failed]);
+
+  // 종료 후 HOME 이동 카운트다운
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) {
+      onHome();
+      return;
+    }
+    const id = window.setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [countdown, onHome]);
 
   // 오버레이가 열려 있는 동안 뒤 페이지가 스크롤되지 않게, Esc로 HOME.
   useEffect(() => {
@@ -136,7 +185,13 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     };
   }, []);
 
+  function tapToPlay() {
+    setNeedsTap(false);
+    playerRef.current?.playVideo();
+  }
+
   function replay() {
+    setCountdown(null);
     setEnded(false);
     playerRef.current?.seekTo(0, true);
     playerRef.current?.playVideo();
@@ -164,7 +219,18 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
           onClick={onHome}
           className={`absolute right-4 top-4 z-10 border border-white/20 bg-black/50 px-3 py-1.5 text-[11px] tracking-[0.15em] text-white/80 transition-opacity duration-500 hover:border-star hover:text-star sm:right-6 sm:top-6 ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
         >
-          HOME으로 ✕
+          건너뛰기 ✕
+        </button>
+      )}
+
+      {needsTap && !showEnd && (
+        <button
+          type="button"
+          autoFocus
+          onClick={tapToPlay}
+          className="absolute z-10 border border-star/50 bg-black/70 px-8 py-3 font-serif-kr text-sm tracking-[0.15em] text-text transition-colors hover:border-star hover:text-star"
+        >
+          ▶ 영상 재생
         </button>
       )}
 
@@ -198,6 +264,9 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
               </button>
             )}
           </div>
+          {countdown !== null && countdown > 0 && (
+            <p className="text-[11px] tracking-[0.15em] text-text-soft/70">{countdown}초 뒤 HOME으로 이동합니다</p>
+          )}
         </motion.div>
       )}
     </motion.div>
