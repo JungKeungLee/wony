@@ -28,7 +28,7 @@ const THANKS = N + 2;
 const FADE = N + 3;
 const DONE = N + 4;
 
-const ALL_PEOPLE: HiddenPerson[] = SCENES.flatMap((s) => s.people);
+export const ALL_PEOPLE: HiddenPerson[] = SCENES.flatMap((s) => s.people);
 
 /**
  * 은하수 자리(상자 기준 %). 띠 방향으로 여러 줄(가운데 줄이 가장 길고 양 끝으로 갈수록 짧다)에 같은 간격으로 놓고
@@ -61,8 +61,8 @@ function galaxyPositions(count: number, aspect: number, angleDeg: number, weight
   return out.map((p, i) => ({ p, k: seeded(i, 9) })).sort((m, n) => m.k - n.k).map((m) => m.p);
 }
 /** PC: 16:9 상자에 완만한 대각선 5줄 / 모바일: 9:16 상자에 가파른 대각선 7줄 */
-const GALAXY_PC = galaxyPositions(ALL_PEOPLE.length, 16 / 9, 17, [0.6, 0.8, 1, 0.8, 0.6], 1.08, 0.052);
-const GALAXY_MO = galaxyPositions(ALL_PEOPLE.length, 9 / 16, 58, [0.5, 0.7, 0.85, 1, 0.85, 0.7, 0.5], 1.62, 0.095);
+export const GALAXY_PC = galaxyPositions(ALL_PEOPLE.length, 16 / 9, 17, [0.6, 0.8, 1, 0.8, 0.6], 1.08, 0.052);
+export const GALAXY_MO = galaxyPositions(ALL_PEOPLE.length, 9 / 16, 58, [0.5, 0.7, 0.85, 1, 0.85, 0.7, 0.5], 1.62, 0.095);
 
 function seeded(i: number, n: number) {
   const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453;
@@ -277,7 +277,7 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
 }
 
 /** 인물 얼굴 - 이미지가 없으면 같은 크기의 별빛 원으로(이름은 바깥에서 함께 보여준다). */
-function PersonFace({ person, small = false }: { person: HiddenPerson; small?: boolean }) {
+export function PersonFace({ person, small = false, lazy = false }: { person: HiddenPerson; small?: boolean; lazy?: boolean }) {
   const [failed, setFailed] = useState(false);
   if (!person.image || failed) {
     return (
@@ -292,6 +292,7 @@ function PersonFace({ person, small = false }: { person: HiddenPerson; small?: b
       src={hiddenPersonImage(person.image)}
       alt=""
       decoding="async"
+      loading={lazy ? "lazy" : undefined}
       draggable={false}
       onError={() => setFailed(true)}
       className={`pp-face ${small ? "is-small" : ""}`}

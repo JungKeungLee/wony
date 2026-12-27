@@ -10,6 +10,7 @@ import SurpriseMessage from "./SurpriseMessage";
 import SurpriseMemories from "./SurpriseMemories";
 import SurpriseMessageStars from "./SurpriseMessageStars";
 import SurpriseCredits from "./SurpriseCredits";
+import SurpriseStarMap from "./SurpriseStarMap";
 import SurpriseFinal from "./SurpriseFinal";
 import SurpriseEndingVideo from "./SurpriseEndingVideo";
 import { useAutoScroll } from "./useAutoScroll";
@@ -156,6 +157,8 @@ export default function SurpriseExperience() {
         }}
       />
       <SurpriseCredits />
+      {/* 별을 누르거나 전체 보기를 열면 자동 스크롤을 멈춘다(다시 진행은 진행자가 스페이스·재생 버튼으로). */}
+      <SurpriseStarMap onInteract={() => state === "running" && pause()} />
       <SurpriseFinal sectionRef={finalSectionRef} titleRef={finalMessageRef} />
       <SurpriseEndingVideo finalMessageRef={finalMessageRef} armed={endingTriggerArmed} />
 

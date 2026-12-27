@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useMusic } from "@/context/MusicContext";
+import { YEAR_END_VIDEO_PATH } from "@/lib/apiPaths";
+import YearEndVideo from "./YearEndVideo";
 
 /** 엔딩 구간에서만 살짝 낮추는 정도. 사용자의 저장된 volume 값 자체는 건드리지 않는다. */
 const DUCK_FACTOR = 0.6;
@@ -19,7 +21,29 @@ interface SurpriseFinalProps {
 export default function SurpriseFinal({ sectionRef, titleRef }: SurpriseFinalProps) {
   const prefersReducedMotion = useReducedMotion();
   const isInView = useInView(sectionRef, { margin: "-20% 0px" });
-  const { duckVolume, restoreVolume } = useMusic();
+  const { duckVolume, restoreVolume, fadeOutAndStop } = useMusic();
+  const router = useRouter();
+  /** 연말 결산 영상 ID - [HOME으로 돌아가기]를 누른 뒤에만 묻는다(그 전에는 영상 관련 리소스를 받지 않는다). */
+  const [videoId, setVideoId] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const goHome = useCallback(() => router.push("/"), [router]);
+
+  async function handleHome() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    let id: string | null = null;
+    try {
+      const res = await fetch(YEAR_END_VIDEO_PATH, { cache: "no-store" });
+      if (res.ok) id = ((await res.json()) as { id: string | null }).id;
+    } catch {
+      id = null;
+    }
+    busyRef.current = false;
+    // 영상이 아직 없거나 불러오지 못하면 기존처럼 바로 HOME으로.
+    if (!id) return goHome();
+    fadeOutAndStop(800);
+    setVideoId(id);
+  }
 
   useEffect(() => {
     if (isInView) {
@@ -89,13 +113,16 @@ export default function SurpriseFinal({ sectionRef, titleRef }: SurpriseFinalPro
             : { duration: 1, ease: "easeOut", delay: 1.6 }
         }
       >
-        <Link
-          href="/"
+        <button
+          type="button"
+          onClick={handleHome}
           className="mt-4 inline-block border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
         >
           [ HOME으로 돌아가기 ]
-        </Link>
+        </button>
       </motion.div>
+
+      {videoId && <YearEndVideo videoId={videoId} onHome={goHome} />}
     </section>
   );
 }

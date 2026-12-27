@@ -523,3 +523,42 @@ html[data-stage][data-cursor-idle] {
   .pp-sky, .pp-dot, .pp-gbox { transition-duration: 0.4s; }
   .pp-gbox, .pp-gband.is-bright { animation: none; }
 }
+
+/* 히든 페이지 "함께 빛난 아흔 개의 별"(SurpriseStarMap) - 오프닝 은하수와 같은 자리·같은 띠. 별은 빛점, 누르면 그 사람 */
+.sm-box { width: min(96vw, 1240px); aspect-ratio: 16 / 9; }
+.sm-star {
+  position: absolute; left: var(--gx); top: var(--gy); width: 4.1%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 9999px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  animation: sm-twinkle 4s ease-in-out infinite; animation-play-state: paused;
+}
+.sm-box.is-visible .sm-star { animation-play-state: running; }
+@keyframes sm-twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.sm-core {
+  position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border-radius: 9999px; background: #fff6df;
+  box-shadow: 0 0 6px 2px rgba(255, 236, 190, 0.75), 0 0 16px 4px rgba(244, 207, 138, 0.35);
+  transform: translate(-50%, -50%); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sm-star:hover .sm-core, .sm-star:focus-visible .sm-core { transform: translate(-50%, -50%) scale(1.6); }
+.sm-star.is-selected { animation: none; opacity: 1; }
+.sm-star.is-selected .sm-core { transform: translate(-50%, -50%) scale(2.1); background: #ffe6a8; }
+.sm-star.is-selected::after {
+  content: ""; position: absolute; inset: 4%; border-radius: 9999px; border: 1px solid rgba(244, 207, 138, 0.8);
+  box-shadow: 0 0 12px 2px rgba(244, 207, 138, 0.35); pointer-events: none;
+}
+.sm-star:focus { outline: none; }
+.sm-card .pp-face { width: 104px; height: 104px; }
+.sm-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 1.8rem; }
+.sm-grid .pp-face { width: 96px; height: 96px; }
+.sm-grid-name { font-size: 0.85rem; }
+@media (max-width: 639px) {
+  .sm-box { width: 94vw; aspect-ratio: 9 / 16; }
+  .sm-box .pp-gband { width: 46%; height: 118%; transform: translate(-50%, -50%) rotate(32deg); }
+  .sm-star { left: var(--mx); top: var(--my); width: 8.4%; }
+  .sm-card .pp-face { width: 88px; height: 88px; }
+  .sm-grid { gap: 1.2rem 1rem; }
+  .sm-grid .pp-face { width: 72px; height: 72px; }
+  .sm-grid-name { font-size: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-star { animation: none; opacity: 0.85; }
+}
