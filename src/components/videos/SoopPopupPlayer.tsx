@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePauseMusicWhile } from "@/context/MusicContext";
@@ -20,6 +20,8 @@ import type { VideoItem } from "@/lib/types";
  */
 
 const POPUP_NAME = "wony-soop-player";
+/** 영상과 영상 사이·감상 종료 뒤 재생 창이 머무는 대기 화면(정적 파일 - 창은 그대로 두어 OBS 캡처가 끊기지 않는다). */
+const STANDBY_PATH = "/soop-standby.html";
 
 /** 공식 플레이어 주소 - 12/27 새 창 검증(D)과 같은 주소(.co.kr는 .com으로 넘어가므로 바로 .com). */
 function soopPlayerUrl(videoId: string) {
@@ -46,99 +48,194 @@ function popupFeatures(): string {
   return `popup=yes,width=${width},height=${height},left=${left},top=${top}`;
 }
 
-type PopupState = { video: VideoItem; status: "playing" | "blocked" } | null;
+/**
+ * 재생 창은 사이트 전체에서 하나만 쓴다(VIDEO 목록·감상 화면·BEST CLIPS·시상식 공용).
+ * - 처음 SOOP 영상: 클릭 처리 안에서 창을 연다(팝업 차단 회피).
+ * - 다음·이전 SOOP 영상: 같은 창의 주소만 바꾼다(창 위치·크기·OBS 캡처 유지).
+ * - YouTube로 넘어가거나 감상을 끝내면: 창은 닫지 않고 대기 화면으로 보낸다(SOOP 소리만 멈춤).
+ * - owner: 안내 레이어를 띄울 화면 구분(같은 페이지의 다른 화면이 레이어를 겹쳐 띄우지 않게).
+ */
+export type SoopPopupStatus = "playing" | "standby" | "blocked";
+export type SoopPopupState = { video: VideoItem; status: SoopPopupStatus; owner: string } | null;
+
+let popupState: SoopPopupState = null;
+let popupWin: Window | null = null;
+let pollId: number | null = null;
+const subscribers = new Set<() => void>();
+
+function setPopupState(next: SoopPopupState) {
+  popupState = next;
+  if (next && next.status !== "blocked") {
+    if (pollId === null) {
+      // 사용자가 재생 창을 직접 닫으면 상태를 비우고 원래 화면으로 돌아온다.
+      pollId = window.setInterval(() => {
+        if (!popupWin || popupWin.closed) {
+          popupWin = null;
+          setPopupState(null);
+        }
+      }, 400);
+    }
+  } else if (pollId !== null) {
+    window.clearInterval(pollId);
+    pollId = null;
+  }
+  subscribers.forEach((fn) => fn());
+}
+
+// 팬사이트를 새로고침하거나 떠나면 이 페이지의 창 핸들이 사라진다. 그 전에 재생 창을 대기 화면으로 보내 두면
+// (대기 화면이 창 이름을 다시 붙인다) 새 페이지에서도 같은 창을 이름으로 찾아 재사용한다. SOOP 소리도 함께 멈춘다.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    if (popupWin && !popupWin.closed && popupState?.status === "playing") {
+      try {
+        popupWin.location.href = window.location.origin + STANDBY_PATH;
+      } catch {
+        /* 무시 */
+      }
+    }
+  });
+}
+
+function popupAlive(): boolean {
+  return Boolean(popupWin && !popupWin.closed);
+}
+
+/** 이 SOOP 영상을 재생 창에서 튼다. 창이 있으면 주소만 바꾸고, 없으면 연다(클릭·키 입력 처리 안에서 불러야 한다). */
+export function soopPlay(video: VideoItem, owner: string) {
+  const url = soopPlayerUrl(video.video_id);
+  if (popupAlive()) {
+    try {
+      popupWin!.location.href = url;
+      popupWin!.focus();
+    } catch {
+      /* 무시 */
+    }
+    setPopupState({ video, status: "playing", owner });
+    return;
+  }
+  let win: Window | null = null;
+  try {
+    // 주소 없이 이름으로 연다 - 다른 페이지에서 이미 열어 둔 재생 창이 있으면 새로 만들지 않고 그 창을 돌려받는다.
+    // opener 연결은 끊지 않는다: 끊으면 이 사이트가 그 창의 주소를 바꾸거나(다음 영상·대기 화면) 이름으로 다시
+    // 찾을 수 없다. 창에 열리는 곳은 SOOP 공식 플레이어와 이 사이트의 대기 화면뿐이다.
+    win = window.open("", POPUP_NAME, popupFeatures());
+  } catch {
+    win = null;
+  }
+  if (!win || win.closed) {
+    popupWin = null;
+    setPopupState({ video, status: "blocked", owner });
+    return;
+  }
+  try {
+    win.location.href = url;
+  } catch {
+    /* 무시 */
+  }
+  try {
+    win.focus();
+  } catch {
+    /* 무시 */
+  }
+  popupWin = win;
+  setPopupState({ video, status: "playing", owner });
+}
+
+/** SOOP 재생을 멈추고 창은 대기 화면으로 둔다(창이 없으면 상태만 비운다). */
+export function soopStandby() {
+  if (!popupState) return;
+  if (!popupAlive()) {
+    popupWin = null;
+    setPopupState(null);
+    return;
+  }
+  if (popupState.status === "standby") return;
+  try {
+    popupWin!.location.href = window.location.origin + STANDBY_PATH;
+  } catch {
+    /* 무시 */
+  }
+  setPopupState({ ...popupState, status: "standby" });
+}
+
+/** 재생 창을 닫는다. */
+export function soopClosePopup() {
+  try {
+    popupWin?.close();
+  } catch {
+    /* 무시 */
+  }
+  popupWin = null;
+  setPopupState(null);
+}
+
+export function soopFocusPopup() {
+  try {
+    popupWin?.focus();
+  } catch {
+    /* 무시 */
+  }
+}
+
+/** 차단 안내를 닫는다(창 상태와 무관). */
+export function soopDismissBlocked() {
+  if (popupState?.status === "blocked") setPopupState(null);
+}
+
+function subscribe(fn: () => void) {
+  subscribers.add(fn);
+  return () => {
+    subscribers.delete(fn);
+  };
+}
+
+export function useSoopPopupState(): SoopPopupState {
+  return useSyncExternalStore(subscribe, () => popupState, () => null);
+}
 
 /**
- * 팝업 재생 상태와, 화면에 띄울 안내 레이어를 돌려준다. open()은 반드시 클릭 처리 안에서 바로 불러야
- * 팝업 차단에 걸리지 않는다.
- * @param pauseMusic 이 레이어가 BGM을 멈출지 - 이미 BGM을 멈춘 화면(영상 모달) 위에서 열 때는 false.
+ * 재생 창 상태 + (선택) 이 화면 전용 안내 레이어. BGM은 SOOP이 실제로 재생 중일 때만 멈춘다 - 대기 화면이면 되돌린다.
+ * 영상 사이를 넘길 때는 상태가 playing → playing이라 BGM이 새지 않고, 감상 화면(모달)과 겹쳐도 MusicContext가
+ * 멈춘 화면 수를 세므로 마지막 화면이 끝날 때만 되돌린다.
  */
-export function useSoopPopupPlayer({ pauseMusic = true }: { pauseMusic?: boolean } = {}) {
-  const [state, setState] = useState<PopupState>(null);
-  const winRef = useRef<Window | null>(null);
-
-  const open = useCallback((video: VideoItem) => {
-    const url = soopPlayerUrl(video.video_id);
-    let win: Window | null = null;
-    try {
-      // 빈 창을 먼저 열어 opener를 끊은 뒤 공식 플레이어로 보낸다(창 핸들은 남겨 닫힘을 감지한다).
-      win = window.open("about:blank", POPUP_NAME, popupFeatures());
-    } catch {
-      win = null;
-    }
-    if (!win || win.closed) {
-      winRef.current = null;
-      setState({ video, status: "blocked" });
-      return;
-    }
-    try {
-      win.opener = null;
-    } catch {
-      /* 무시 */
-    }
-    win.location.href = url;
-    try {
-      win.focus();
-    } catch {
-      /* 무시 */
-    }
-    winRef.current = win;
-    setState({ video, status: "playing" });
-  }, []);
-
-  const dismiss = useCallback(() => {
-    winRef.current = null;
-    setState(null);
-  }, []);
-
-  const endPlayback = useCallback(() => {
-    try {
-      winRef.current?.close();
-    } catch {
-      /* 무시 */
-    }
-    winRef.current = null;
-    setState(null);
-  }, []);
-
-  const focusPopup = useCallback(() => {
-    try {
-      winRef.current?.focus();
-    } catch {
-      /* 무시 */
-    }
-  }, []);
-
-  // 팝업이 닫히면(사용자가 창을 닫음) 레이어를 걷고 원래 화면으로 돌아온다.
-  useEffect(() => {
-    if (state?.status !== "playing") return;
-    const id = window.setInterval(() => {
-      if (!winRef.current || winRef.current.closed) {
-        winRef.current = null;
-        setState(null);
-      }
-    }, 400);
-    return () => window.clearInterval(id);
-  }, [state]);
-
-  usePauseMusicWhile(pauseMusic && state?.status === "playing", { outMs: 700, inMs: 1400 });
-
-  const layer = (
-    <SoopPopupLayer state={state} onFocus={focusPopup} onEnd={endPlayback} onRetry={open} onDismiss={dismiss} />
+export function useSoopPopupPlayer() {
+  const owner = useId();
+  const state = useSoopPopupState();
+  usePauseMusicWhile(state?.owner === owner && state.status === "playing", { outMs: 700, inMs: 1400 });
+  const open = useCallback((video: VideoItem) => soopPlay(video, owner), [owner]);
+  // 이 화면을 떠나면(다른 페이지로 이동) 재생 중이던 SOOP은 대기 화면으로 - 창은 남기고 BGM은 되돌린다.
+  useEffect(
+    () => () => {
+      if (popupState?.owner === owner && popupState.status === "playing") soopStandby();
+    },
+    [owner]
   );
-  return { open, active: state !== null, layer };
+  const mine = state && state.owner === owner && state.status !== "standby" ? state : null;
+  const layer = (
+    <SoopPopupLayer
+      state={mine}
+      onFocus={soopFocusPopup}
+      onEnd={soopStandby}
+      onClosePopup={soopClosePopup}
+      onRetry={open}
+      onDismiss={soopDismissBlocked}
+    />
+  );
+  return { open, owner, state, layer };
 }
 
 function SoopPopupLayer({
   state,
   onFocus,
   onEnd,
+  onClosePopup,
   onRetry,
   onDismiss,
 }: {
-  state: PopupState;
+  state: SoopPopupState;
   onFocus: () => void;
   onEnd: () => void;
+  onClosePopup: () => void;
   onRetry: (video: VideoItem) => void;
   onDismiss: () => void;
 }) {
@@ -165,7 +262,7 @@ function SoopPopupLayer({
           <p className="break-keep text-sm leading-relaxed text-text-soft">
             SOOP 공식 플레이어 창에서 재생 중입니다.
             <br />
-            창을 닫으면 이 화면으로 돌아옵니다.
+            재생을 끝내면 창은 대기 화면으로 남아 다음 영상에 다시 쓰입니다.
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -181,6 +278,13 @@ function SoopPopupLayer({
               className="border border-text-soft/40 px-6 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"
             >
               [ 재생 끝내기 ]
+            </button>
+            <button
+              type="button"
+              onClick={onClosePopup}
+              className="px-4 py-3 text-xs tracking-[0.2em] text-text-soft transition-colors hover:text-pink"
+            >
+              재생 창 닫기
             </button>
           </div>
         </>

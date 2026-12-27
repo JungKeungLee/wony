@@ -19,7 +19,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import VideoEditForm from "./VideoEditForm";
 import VoteButton from "./VoteButton";
 import { usePauseMusicWhile } from "@/context/MusicContext";
-import { shouldUseSoopPopup } from "./SoopPopupPlayer";
+import { shouldUseSoopPopup, soopClosePopup, soopFocusPopup, type SoopPopupState } from "./SoopPopupPlayer";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
 
@@ -34,6 +34,8 @@ interface VideoModalProps {
   onUpdated: (updated: VideoItem) => void;
   /** 무대 모드 SOOP 팝업 재생 - 있으면 무대 모드에서 SOOP 영상은 화면 안 재생 대신 이 버튼으로 공식 플레이어 팝업을 연다. */
   onStagePopup?: (video: VideoItem) => void;
+  /** 무대 모드 SOOP 재생 창 상태(감상 화면 스크린에 재생 중·차단 안내를 그린다). */
+  soopState?: SoopPopupState;
 }
 
 /** 연출 타이밍(초). */
@@ -100,7 +102,7 @@ function findVisibleCardScreen(id: string): DOMRect | null {
  * 열리고, 닫으면 스크린이 목록의 카드 자리로 돌아간다. 재생은 기존처럼 플레이어에서 직접 시작한다
  * (자동재생 없음). 모션 줄이기면 효과 없이 바로 보여준다.
  */
-export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated, onStagePopup }: VideoModalProps) {
+export default function VideoModal({ videos, index, origin = null, onClose, onNavigate, onDeleted, onUpdated, onStagePopup, soopState = null }: VideoModalProps) {
   const video = index !== null ? videos[index] : null;
   const open = video !== null && index !== null;
   const instant = useInstantMotion();
@@ -381,6 +383,7 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
                   info={info}
                   cssFullscreen={fsMode === "css"}
                   onStagePopup={onStagePopup}
+                  soopState={soopState}
                   onScreenEl={(el) => {
                     fsTargetRef.current = el;
                   }}
@@ -484,9 +487,11 @@ function ScreenStage({
   info,
   cssFullscreen,
   onStagePopup,
+  soopState,
   onScreenEl,
 }: {
   onStagePopup?: (video: VideoItem) => void;
+  soopState: SoopPopupState;
   video: VideoItem;
   origin: DOMRect | null;
   closing: { target: DOMRect | null } | null;
@@ -677,13 +682,7 @@ function ScreenStage({
                       <span className="text-3xl text-star/50">▶</span>
                     )}
                     {stagePopup && onStagePopup ? (
-                      <button
-                        type="button"
-                        onClick={() => onStagePopup(video)}
-                        className="border border-star/50 px-6 py-3 text-sm tracking-[0.2em] text-star transition-colors hover:border-star hover:bg-star/10"
-                      >
-                        ▶ SOOP 공식 플레이어로 재생
-                      </button>
+                      <StageSoopPanel video={video} state={soopState} onPlay={onStagePopup} />
                     ) : (
                       <a
                         href={getVideoWatchUrl(video.platform, video.video_id)}
@@ -726,5 +725,70 @@ function ScreenStage({
         </>
       )}
     </motion.div>
+  );
+}
+
+/** 무대 모드 SOOP - 스크린 자리에 재생 창 상태를 보여준다(영상은 공식 플레이어 창 하나에서 재생). */
+function StageSoopPanel({
+  video,
+  state,
+  onPlay,
+}: {
+  video: VideoItem;
+  state: SoopPopupState;
+  onPlay: (video: VideoItem) => void;
+}) {
+  const mine = state && state.video.id === video.id ? state : null;
+  const btn =
+    "border px-5 py-2.5 text-xs tracking-[0.2em] transition-colors sm:px-6 sm:py-3 sm:text-sm";
+  if (mine?.status === "playing") {
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <span className="animate-pulse font-display text-[10px] tracking-[0.45em] text-star/85 sm:text-[11px]">
+          NOW PLAYING ON SOOP
+        </span>
+        <p className="break-keep text-xs text-text-soft sm:text-sm">SOOP 공식 플레이어 창에서 재생 중입니다</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={soopFocusPopup} className={`${btn} border-star/50 text-star hover:border-star hover:bg-star/10`}>
+            [ 재생 창 보기 ]
+          </button>
+          <button type="button" onClick={soopClosePopup} className={`${btn} border-text-soft/40 text-text hover:border-pink hover:text-pink`}>
+            [ 재생 창 닫기 ]
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (mine?.status === "blocked") {
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <span className="font-display text-[10px] tracking-[0.45em] text-pink/80 sm:text-[11px]">POPUP BLOCKED</span>
+        <p className="break-keep text-xs leading-relaxed text-text-soft sm:text-sm">
+          주소창 오른쪽의 팝업 차단 아이콘에서 이 사이트의 팝업을 허용한 뒤 다시 시도해주세요.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={() => onPlay(video)} className={`${btn} border-star/50 text-star hover:border-star hover:bg-star/10`}>
+            [ 다시 시도 ]
+          </button>
+          <a
+            href={getVideoWatchUrl(video.platform, video.video_id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${btn} border-text-soft/40 text-text hover:border-star hover:text-star`}
+          >
+            [ SOOP 공식 사이트에서 열기 ]
+          </a>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onPlay(video)}
+      className={`${btn} border-star/50 text-star hover:border-star hover:bg-star/10`}
+    >
+      ▶ SOOP 공식 플레이어로 재생
+    </button>
   );
 }

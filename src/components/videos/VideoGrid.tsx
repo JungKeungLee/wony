@@ -10,7 +10,7 @@ import type { VideoItem } from "@/lib/types";
 import VideoCard from "./VideoCard";
 import VideoModal from "./VideoModal";
 import BestClipsSection from "./BestClipsSection";
-import { shouldUseSoopPopup, useSoopPopupPlayer } from "./SoopPopupPlayer";
+import { shouldUseSoopPopup, soopStandby, useSoopPopupPlayer } from "./SoopPopupPlayer";
 import StatusToast from "@/components/ui/StatusToast";
 import SubmissionGate from "@/components/ui/SubmissionGate";
 import ChapterNote from "@/components/narrative/ChapterNote";
@@ -103,8 +103,13 @@ export default function VideoGrid() {
     };
   }, []);
 
-  // 영상 모달이 열려 있으면 BGM은 모달이 이미 멈춰 두었으므로 팝업 레이어는 건드리지 않는다.
-  const soopPopup = useSoopPopupPlayer({ pauseMusic: activeVideo === null });
+  // 무대 모드 SOOP은 감상 화면(제목·날짜·순서·좌우 이동)은 그대로 두고, 재생만 공식 플레이어 창 하나에서 한다.
+  const soopPopup = useSoopPopupPlayer();
+  /** 감상 화면에서 보여줄 영상이 바뀔 때 재생 창도 맞춘다 - SOOP이면 같은 창에서 주소만 바꾸고, 아니면 대기 화면으로. */
+  function syncSoopPopup(video: VideoItem | null) {
+    if (video && shouldUseSoopPopup(video)) soopPopup.open(video);
+    else if (soopPopup.state?.owner === soopPopup.owner) soopStandby();
+  }
 
   function selectMonth(month: number | null) {
     setSelectedMonth(month);
@@ -112,11 +117,7 @@ export default function VideoGrid() {
   }
 
   function openVideo(list: VideoItem[], video: VideoItem, origin: DOMRect | null = null) {
-    // 무대 모드의 SOOP 영상은 공식 플레이어 팝업으로(퀵뷰 로그인 유지). 목록·스크롤 위치는 그대로 둔다.
-    if (shouldUseSoopPopup(video)) {
-      soopPopup.open(video);
-      return;
-    }
+    syncSoopPopup(video);
     setModalList(list);
     setOpenOrigin(origin);
     setActiveVideo(video);
@@ -268,17 +269,21 @@ export default function VideoGrid() {
         videos={modalList}
         index={activeIndex}
         origin={openOrigin}
-        onClose={() => setActiveVideo(null)}
+        onClose={() => {
+          syncSoopPopup(null);
+          setActiveVideo(null);
+        }}
         onNavigate={(i) => {
+          syncSoopPopup(modalList[i] ?? null);
           setOpenOrigin(null);
           setActiveVideo(modalList[i] ?? null);
         }}
         onDeleted={handleVideoDeleted}
         onUpdated={handleVideoUpdated}
         onStagePopup={soopPopup.open}
+        soopState={soopPopup.state?.owner === soopPopup.owner ? soopPopup.state : null}
       />
       <StatusToast message={statusMessage} onDismiss={() => setStatusMessage(null)} />
-      {soopPopup.layer}
     </>
   );
 }

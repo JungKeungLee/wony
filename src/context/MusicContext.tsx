@@ -135,6 +135,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const activeTrackRef = useRef<Track>(trackForPathname(pathname));
   /** pauseForOverlay가 실제로 재생 중이던 것을 멈췄는지 기억해뒀다가 resumeForOverlay에서만 되돌린다. */
   const duckedRef = useRef(false);
+  /** 지금 BGM을 멈춰 두고 있는 화면 수(영상 모달 + SOOP 재생 창 등). 겹쳐 있으면 마지막 화면이 끝날 때만 되돌린다. */
+  const overlayHoldsRef = useRef(0);
+  /** 마지막 화면이 끝난 뒤 되돌리기 예약 - 같은 순간 다른 화면이 이어받으면(모달 닫힘 → 재생 창 유지 등) 취소해 BGM이 잠깐 새지 않게 한다. */
+  const overlayResumeTimerRef = useRef<number | null>(null);
   const isPlayingRef = useRef(isPlaying);
   const volumeRef = useRef(volume);
   const crossfadeFrameRef = useRef<number | null>(null);
@@ -232,6 +236,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
   const pauseForOverlay = useCallback(
     (fadeMs = 0) => {
+      overlayHoldsRef.current += 1;
+      if (overlayResumeTimerRef.current !== null) {
+        // 방금 끝난 화면을 다른 화면이 바로 이어받음 - 되돌리기를 취소하고 멈춘 상태를 그대로 이어간다.
+        window.clearTimeout(overlayResumeTimerRef.current);
+        overlayResumeTimerRef.current = null;
+        return;
+      }
+      if (overlayHoldsRef.current > 1) return;
       cancelOverlayFade();
       const audio = getActiveAudio();
       if (audio && !audio.paused) {
@@ -252,7 +264,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     [getActiveAudio, cancelOverlayFade, rampOverlayVolume]
   );
 
-  const resumeForOverlay = useCallback(
+  const resumeNow = useCallback(
     (fadeMs = 0) => {
       if (!duckedRef.current) return;
       duckedRef.current = false;
@@ -284,6 +296,19 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         });
     },
     [getActiveAudio, cancelOverlayFade, rampOverlayVolume]
+  );
+
+  const resumeForOverlay = useCallback(
+    (fadeMs = 0) => {
+      if (overlayHoldsRef.current > 0) overlayHoldsRef.current -= 1;
+      if (overlayHoldsRef.current > 0) return;
+      if (overlayResumeTimerRef.current !== null) window.clearTimeout(overlayResumeTimerRef.current);
+      overlayResumeTimerRef.current = window.setTimeout(() => {
+        overlayResumeTimerRef.current = null;
+        if (overlayHoldsRef.current === 0) resumeNow(fadeMs);
+      }, 0);
+    },
+    [resumeNow]
   );
 
   const ensurePlayback = useCallback(() => {
