@@ -16,6 +16,16 @@ import SurpriseEndingVideo from "./SurpriseEndingVideo";
 import { useAutoScroll } from "./useAutoScroll";
 import { useMusic } from "@/context/MusicContext";
 import { readStageMode } from "@/lib/stageMode";
+import { TIMELINE_DATA } from "@/data/timeline";
+import { HIDDEN_PEOPLE_SCENES } from "@/data/hiddenPeople";
+
+/** 별자리·인물 연출 자막 글자(첫 재생 전에 글꼴 글자 범위 파일을 미리 받는 데만 쓴다). */
+const CAPTION_TEXT = [
+  ...TIMELINE_DATA.map((m) => m.quote),
+  "열두 달의 기억이 모여 하나의 이름이 되었습니다. 우리의 2026년을 빛내줘서 고마워.",
+  ...HIDDEN_PEOPLE_SCENES.flatMap((s) => [s.title, s.subtitle, ...s.people.map((p) => p.name)]),
+  "함께 빛나 준 수많은 이름이 모여",
+].join("");
 
 export default function SurpriseExperience() {
   const prefersReducedMotion = useReducedMotion();
@@ -40,6 +50,13 @@ export default function SurpriseExperience() {
     // 오프닝과 사진 몽타주가 모두 끝나기 전에는 자동 스크롤이 절대 움직이지 않는다.
     enabled: !prefersReducedMotion && introDone && montageDone && peopleDone,
   });
+
+  // 자막 글꼴(나눔명조)은 글자 범위별 파일을 화면에 처음 나오는 순간 받는다(preload: false). 첫 재생에서
+  // 별자리 도중 새 범위를 받느라 자막이 대체 글꼴로 그려졌다 바뀌지 않게, 연출 자막에 쓰이는 범위만 미리 받는다.
+  useEffect(() => {
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-nanum-myeongjo").trim();
+    if (family && document.fonts?.load) document.fonts.load(`400 16px ${family}`, CAPTION_TEXT).catch(() => {});
+  }, []);
 
   // 별자리가 나오는 동안 인물 연출 첫 두 장면 이미지를 미리 받아 둔다.
   useEffect(() => {
