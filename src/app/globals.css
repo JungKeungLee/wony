@@ -401,9 +401,11 @@ html[data-stage][data-cursor-idle] {
 .mc-depth-mid { animation: mc-drift 60s linear infinite alternate-reverse; }
 .mc-depth-near { animation: mc-drift 40s linear infinite alternate; }
 @keyframes mc-drift { from { transform: translate3d(-1.2%, 0.4%, 0); } to { transform: translate3d(1.2%, -0.4%, 0); } }
-.mc-dust { position: absolute; border-radius: 9999px; background: #fff; opacity: calc(var(--mc-alpha, 0.4) * 0.5); animation: mc-twinkle 5s ease-in-out infinite; }
+/* 별 밝기(α)는 부모(.mc-depth·별 묶음)의 opacity로 주고, 반짝임 키프레임은 고정값만 쓴다 -
+   키프레임에 var()가 있으면 Chrome이 합성 스레드에서 돌리지 못해 매 프레임 스타일 재계산이 생긴다(렉 원인). */
+.mc-dust { position: absolute; border-radius: 9999px; background: #fff; opacity: 0.5; animation: mc-twinkle 5s ease-in-out infinite; }
 .mc-depth-near .mc-dust { box-shadow: 0 0 4px rgba(255, 255, 255, 0.6); }
-@keyframes mc-twinkle { 0%, 100% { opacity: calc(var(--mc-alpha, 0.4) * 0.35); } 50% { opacity: var(--mc-alpha, 0.4); } }
+@keyframes mc-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 
 .mc-light { position: absolute; inset: 0; pointer-events: none; transition: opacity 2.4s ease-in-out; }
 .mc-light-winter { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(96, 136, 230, 0.2), transparent 70%); }
@@ -492,8 +494,9 @@ html[data-stage][data-cursor-idle] {
   filter: blur(14px); transition: opacity 2.6s ease-out;
 }
 .pp-gband.is-on { opacity: 0.7; }
+/* 은하수 빛의 숨쉬기: 흐림 반경을 매 프레임 바꾸면 넓은 영역을 다시 흐리게 그려야 해서, 흐림은 고정하고 투명도로 숨쉰다 */
 .pp-gband.is-bright { opacity: 1; animation: pp-gpulse 5s ease-in-out infinite alternate; }
-@keyframes pp-gpulse { from { filter: blur(14px) brightness(1); } to { filter: blur(16px) brightness(1.25); } }
+@keyframes pp-gpulse { from { opacity: 0.8; } to { opacity: 1; } }
 .pp-dot {
   position: absolute; left: var(--gx); top: var(--gy); width: 4.1%; aspect-ratio: 1; opacity: 0;
   transform: translate(-50%, -50%) translate3d(var(--dx), var(--dy), 0) scale(1.35);

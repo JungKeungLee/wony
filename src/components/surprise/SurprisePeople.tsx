@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HIDDEN_PEOPLE_SCENES, hiddenPersonImage, type HiddenPerson } from "@/data/hiddenPeople";
 import RevealChars from "./RevealChars";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /**
  * 히든 페이지 "함께 빛난 사람들" - 열두 달의 별자리(W) 다음, 자동 스크롤 전에 나오는 인물 연출(약 70초).
@@ -104,6 +105,8 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
   const reduced = useReducedMotion() ?? false;
   const t = reduced ? REDUCED : NORMAL;
   const [step, setStep] = useState(-1);
+  // 화면을 덮고 있는 동안(사라지기 전까지)은 뒤의 배경 별 캔버스를 멈춘다.
+  useStarFieldCover(step < FADE);
 
   useEffect(() => {
     if (step >= DONE) return;
@@ -147,22 +150,26 @@ export default function SurprisePeople({ onComplete }: SurprisePeopleProps) {
         style={{ transform: `translate3d(${-Math.max(step, 0) * 1.1}%, ${Math.max(step, 0) * 0.25}%, 0)` }}
       >
         <div className="mc-milkyway" />
-        {STARS.map((s, i) => (
-          <span
-            key={i}
-            className="mc-dust"
-            style={
-              {
-                left: `${s.x}%`,
-                top: `${s.y}%`,
-                width: s.size,
-                height: s.size,
-                "--mc-alpha": s.alpha,
-                animationDelay: `${s.delay}s`,
-                animationDuration: `${s.dur}s`,
-              } as CSSProperties
-            }
-          />
+        {/* 별 밝기는 묶음의 opacity로(반짝임 키프레임을 합성 스레드에서 돌리기 위해) */}
+        {[0.8, 0.4].map((alpha) => (
+          <div key={alpha} className="absolute inset-0" style={{ opacity: alpha }}>
+            {STARS.filter((s) => s.alpha === alpha).map((s, i) => (
+              <span
+                key={i}
+                className="mc-dust"
+                style={
+                  {
+                    left: `${s.x}%`,
+                    top: `${s.y}%`,
+                    width: s.size,
+                    height: s.size,
+                    animationDelay: `${s.delay}s`,
+                    animationDuration: `${s.dur}s`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
         ))}
       </div>
       <div aria-hidden className={`pp-glow ${finale ? "is-gold" : ""}`} />

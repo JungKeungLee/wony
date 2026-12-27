@@ -80,6 +80,24 @@ function easeInOutFast(x: number) {
  * - 눈: -8vh → 108vh 직선 낙하 + 좌우 흘림, 투명도 0 → 0.7(10%) → 0.5(90%) → 0.
  * - 모션 줄이기: CSS(motion-safe)와 같이 멈춘 상태 한 장만 그린다.
  */
+/**
+ * 화면 전체를 불투명하게 덮는 연출(히든 페이지 오프닝·별자리·인물)이 떠 있는 동안에는 배경 별이 보이지 않으므로
+ * 캔버스 그리기를 멈춘다(덮개가 사라지기 시작하면 다시 그린다). 별 위치는 경과 시간으로 계산해 이어져도 튀지 않는다.
+ */
+let coverCount = 0;
+const coverListeners = new Set<() => void>();
+export function useStarFieldCover(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    coverCount += 1;
+    coverListeners.forEach((l) => l());
+    return () => {
+      coverCount -= 1;
+      coverListeners.forEach((l) => l());
+    };
+  }, [active]);
+}
+
 export default function StarField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -157,16 +175,27 @@ export default function StarField() {
     };
 
     const loop = (now: number) => {
+      if (coverCount > 0) {
+        frame = 0;
+        return;
+      }
       draw(now);
       frame = requestAnimationFrame(loop);
     };
 
     const start = () => {
       cancelAnimationFrame(frame);
+      frame = 0;
       resize();
       if (motionQuery.matches) draw(performance.now());
       else frame = requestAnimationFrame(loop);
     };
+
+    // 덮개가 모두 사라지면 다시 그리기 시작한다(덮여 있는 동안에는 loop가 스스로 멈춘다).
+    const onCoverChange = () => {
+      if (coverCount === 0 && !frame && !motionQuery.matches) frame = requestAnimationFrame(loop);
+    };
+    coverListeners.add(onCoverChange);
 
     const onResize = () => {
       resize();
@@ -180,6 +209,7 @@ export default function StarField() {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
       motionQuery.removeEventListener("change", start);
+      coverListeners.delete(onCoverChange);
     };
   }, []);
 

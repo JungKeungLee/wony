@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStarFieldCover } from "@/components/effects/StarField";
 import { motion, useReducedMotion } from "framer-motion";
 import { useHasMounted } from "@/lib/useHasMounted";
 import RevealChars from "./RevealChars";
@@ -33,6 +34,7 @@ const STARS = Array.from({ length: STAR_COUNT }, (_, i) => ({
 export default function SurpriseOpening({ onComplete }: SurpriseOpeningProps) {
   const prefersReducedMotion = useReducedMotion();
   const [hiding, setHiding] = useState(false);
+  useStarFieldCover(!hiding);
   // useReducedMotion()은 브라우저의 실제 OS 설정을 클라이언트에서만 읽을 수 있어 서버
   // 렌더 결과와 다를 수 있다. 별을 렌더링할지 여부를 곧바로 그 값으로 분기하면 서버가
   // 만든 HTML과 최초 클라이언트 렌더가 어긋나(hydration mismatch) 버린다. 마운트

@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { TIMELINE_DATA } from "@/data/timeline";
 import RevealChars from "./RevealChars";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /**
  * 히든 페이지 오프닝 직후의 "열두 달의 별자리" (TIMELINE 사진 몽타주 대체 - 사진은 쓰지 않는다).
@@ -84,6 +85,8 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
   const reduced = useReducedMotion() ?? false;
   const t = reduced ? REDUCED : NORMAL;
   const [step, setStep] = useState(-1);
+  // 화면을 덮고 있는 동안(사라지기 전까지)은 뒤의 배경 별 캔버스를 멈춘다.
+  useStarFieldCover(step < 16);
 
   useEffect(() => {
     if (step >= LAST) return;
@@ -122,7 +125,7 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
       {/* 밤하늘 깊이 - 은하수 띠 + 세 겹의 별(먼 별일수록 작고 흐리고 느리게 흐른다) + 가장자리 어둠 */}
       <div aria-hidden className="mc-milkyway" />
       {DEPTH_LAYERS.map((layer) => (
-        <div key={layer.cls} aria-hidden className={`mc-depth ${layer.cls}`}>
+        <div key={layer.cls} aria-hidden className={`mc-depth ${layer.cls}`} style={{ opacity: layer.alpha }}>
           {layer.stars.map((d, i) => (
             <span
               key={i}
@@ -133,7 +136,6 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
                   top: `${d.y}%`,
                   width: d.size,
                   height: d.size,
-                  "--mc-alpha": layer.alpha,
                   animationDelay: `${d.delay}s`,
                   animationDuration: `${d.dur}s`,
                 } as CSSProperties
