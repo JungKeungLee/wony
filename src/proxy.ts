@@ -50,8 +50,10 @@ export async function proxy(request: NextRequest) {
     // 관리자 API(/api/admin/*)는 기존 관리자 인증을 그대로 쓰고, 공개 상태 API는 항상 연다.
     if (pathname.startsWith("/api/submit/")) {
       const phase = getServerLaunchPhase();
+      // 편지만은 정식 공개 이후에도 모든 방문자에게 다시 연다(팬아트·영상은 계속 마감).
+      const isLetter = pathname === "/api/submit/letter";
       const closed =
-        phase === "public" ||
+        (phase === "public" && !isLetter) ||
         (phase === "locked" && !(await verifyPreviewCookieValue(request.cookies.get(PREVIEW_COOKIE_NAME)?.value)));
       if (closed) {
         return NextResponse.json(
@@ -105,7 +107,7 @@ export async function proxy(request: NextRequest) {
   // 단계는 서버 시각으로만 정한다(브라우저 시계를 바꿔도 영향 없음). 환경변수가 public이면 항상 public.
   const phase = getServerLaunchPhase();
   if (phase === "public") {
-    // 정식 공개 이후는 감상 전용 - 등록 화면은 목록 화면으로 돌려보낸다.
+    // 정식 공개 이후 팬아트·영상 등록 화면은 목록 화면으로 돌려보낸다(편지 쓰기는 연다).
     if (CLOSED_WRITE_PATHS.has(pathname)) {
       const listUrl = request.nextUrl.clone();
       listUrl.pathname = pathname.slice(0, -"/write".length);
@@ -227,8 +229,8 @@ function rewriteToLaunchTeaser(request: NextRequest) {
 
 const LAUNCH_TEASER_PATH = "/launch-teaser";
 
-/** 정식 공개 이후 닫히는 방문자 등록 화면. */
-const CLOSED_WRITE_PATHS: ReadonlySet<string> = new Set(["/letters/write", "/fan-art/write", "/videos/write"]);
+/** 정식 공개 이후 닫히는 방문자 등록 화면. 편지 쓰기(/letters/write)는 공개 이후에도 연다. */
+const CLOSED_WRITE_PATHS: ReadonlySet<string> = new Set(["/fan-art/write", "/videos/write"]);
 
 export const config = {
   // 모든 요청을 검사한다. 실제 정적 파일은 Static Assets가 먼저 응답해 Worker까지 오지 않고,

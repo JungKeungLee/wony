@@ -17,7 +17,7 @@ export default function LettersHero() {
         <br />
         워니에게 전하고 싶었던 이야기
       </p>
-      <SubmissionGate>
+      <SubmissionGate kind="letter">
         <Link
           href="/letters/write"
           className="mt-4 border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-pink hover:text-pink"

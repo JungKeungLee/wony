@@ -26,6 +26,15 @@ export function useSubmissionsOpen() {
   return useSyncExternalStore(subscribeNoop, readSubmissionsOpen, () => false);
 }
 
+/** 편지 쓰기 버튼 - 위 규칙에 더해 정식 공개 이후에도 모두에게 보인다(실제 허용은 proxy.ts). */
+function readLetterSubmissionsOpen() {
+  return readSubmissionsOpen() || Date.now() >= LAUNCH_OPEN_MS;
+}
+
+export function useLetterSubmissionsOpen() {
+  return useSyncExternalStore(subscribeNoop, readLetterSubmissionsOpen, () => false);
+}
+
 /** 투표 마감 여부(화면 안내 문구용). 서버·첫 렌더는 "마감"으로 그린다. */
 export function useVoteClosed() {
   return useSyncExternalStore(subscribeNoop, () => isVideoVoteClosed(), () => true);
