@@ -31,7 +31,7 @@ const SPARK_COUNT = 8;
 const STAGGER_S = 0.028;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function pseudoRandom(seed: number) {
+export function pseudoRandom(seed: number) {
   const v = Math.sin(seed * 12.9898) * 43758.5453;
   return v - Math.floor(v);
 }
@@ -54,7 +54,7 @@ function insideStar(x: number, y: number) {
 }
 
 /** 점에서 별 테두리까지의 거리(안쪽 깊이) - 깊은 칸부터 작품을 놓고, 테두리·꼭짓점 칸은 별가루로 채운다. */
-function depthInStar(x: number, y: number) {
+export function depthInStar(x: number, y: number) {
   let best = Infinity;
   for (let i = 0, j = STAR_POLY.length - 1; i < STAR_POLY.length; j = i++) {
     const [ax, ay] = STAR_POLY[j];
@@ -71,7 +71,7 @@ function depthInStar(x: number, y: number) {
  * 별 안에 들어가는 격자 칸(단위 별 기준 좌표). 작품 수보다 넉넉하게(약 1.5배) 잡아야 꼭짓점까지 별
  * 모양이 또렷해진다. 가운데 세로줄이 생기도록 가로는 0 기준으로 맞춰 좌우 대칭을 지킨다.
  */
-function buildStarCells(n: number) {
+export function buildStarCells(n: number) {
   const target = Math.max(n + 12, Math.round(n * 1.5));
   for (let s = 0.6; s > 0.02; s *= 0.97) {
     for (const shiftY of [0, 0.5]) {

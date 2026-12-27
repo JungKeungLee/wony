@@ -235,30 +235,53 @@ html[data-stage][data-cursor-idle] {
   .teaser-twinkle, .teaser-star-glow, .teaser-rise { animation: none; }
 }
 
-/* 마지막 페이지 2027 메시지 별(SurpriseMessageStars) - 편지 한 통이 별 하나. 부모에 .is-lit이 붙으면 각 별이 --d만큼 기다렸다가
-   번쩍 켜진다(켜진 뒤 반짝임은 기존 framer-motion 그대로). opacity/transform만 움직인다. */
+/* 마지막 페이지 2027 메시지 별(SurpriseMessageStars) - 편지 한 통이 별빛 하나. 아이콘이 아니라 실제 밤하늘의 별처럼
+   둥근 빛점(크기·밝기·색온도는 별마다 다름) + 은은한 번짐, 밝은 별만 아주 옅은 십자 빛살.
+   부모에 .is-lit이 붙으면 각 별이 --d만큼 기다렸다가 서서히 밝아진 뒤 불규칙하게 반짝인다(--tw 주기, --tw-d 지연).
+   opacity/transform만 움직인다. */
 .msg-star-glyph {
   opacity: 0;
-  transform: scale(0.2);
+  transform: scale(0.3);
 }
 .msg-star-field.is-lit .msg-star-glyph {
-  animation: msg-star-ignite 1.6s cubic-bezier(0.2, 0.9, 0.3, 1) var(--d) both;
+  animation: msg-star-ignite 2.2s cubic-bezier(0.25, 0.8, 0.3, 1) var(--d) both;
+}
+.msg-star-twinkle {
+  transition: transform 1s ease-out;
+}
+.msg-star-field.is-lit .msg-star-twinkle {
+  animation: msg-star-scintillate var(--tw) ease-in-out calc(var(--d) + 2.2s + var(--tw-d)) infinite;
+}
+.msg-star-twinkle.is-focus {
+  transform: scale(2.2);
+  animation: none !important;
+}
+.msg-star-button:hover .msg-star-twinkle:not(.is-focus) {
+  transform: scale(1.5);
 }
 .msg-star-flash {
   opacity: 0;
 }
 .msg-star-field.is-lit .msg-star-flash {
-  animation: msg-star-flash 1.8s ease-out var(--d) both;
+  animation: msg-star-flash 2.4s ease-out var(--d) both;
 }
 @keyframes msg-star-ignite {
-  0% { opacity: 0; transform: scale(0.2); }
-  35% { opacity: 1; transform: scale(1.8); }
+  0% { opacity: 0; transform: scale(0.3); }
+  40% { opacity: 1; transform: scale(1.35); }
   100% { opacity: 1; transform: scale(1); }
+}
+@keyframes msg-star-scintillate {
+  0%, 100% { opacity: 1; }
+  18% { opacity: 0.62; }
+  31% { opacity: 0.95; }
+  52% { opacity: 0.72; }
+  70% { opacity: 1; }
+  84% { opacity: 0.8; }
 }
 @keyframes msg-star-flash {
   0% { opacity: 0; transform: scale(0.3); }
-  30% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.15); }
+  30% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.2); }
 }
 .msg-tribute {
   opacity: 0;
@@ -270,76 +293,91 @@ html[data-stage][data-cursor-idle] {
   transform: none;
 }
 
-/* FAN ART 별빛 전시관 입구(FanArtStarPortal) - 가운데 별 → 금빛 조각으로 흩어졌다 모임 → 빛이 번지며 전시관으로. */
-.fanart-door-star {
-  animation: fanart-door-breathe 3.2s ease-in-out infinite;
-  transition: transform 0.4s ease;
-}
-.fanart-door-star:not(.is-broken):hover {
-  transform: scale(1.08);
-}
-.fanart-door-star.is-broken {
-  animation: fanart-door-break 0.45s cubic-bezier(0.5, 0, 0.75, 0) forwards;
-}
-.fanart-door-hint {
-  animation: fanart-door-hint 2.6s ease-in-out infinite;
-}
-.fanart-shard {
-  background: radial-gradient(circle, #fff6dc 0%, #ffe6a7 45%, rgba(201, 163, 92, 0.9) 100%);
-  box-shadow: 0 0 10px 2px rgba(255, 214, 140, 0.75);
+/* FAN ART 모두의 별(FanArtMosaicStar) - 팬아트 썸네일 모자이크 별. 화면에 들어오면 가운데부터 칸이 켜지고(--d),
+   이후 별 전체가 천천히 떠 있다. 누르면 칸들이 화면 밖으로 크게 펼쳐지며(.fanart-spread-*) 전시관으로 넘어간다. */
+.fanart-mstar-tile,
+.fanart-mstar-dust {
   opacity: 0;
-  animation: fanart-shard 2.3s cubic-bezier(0.33, 0, 0.2, 1) both;
+  transform: scale(0.4);
 }
-.fanart-core {
-  background: radial-gradient(circle, rgba(255, 244, 214, 0.95) 0%, rgba(255, 222, 160, 0.55) 30%, transparent 70%);
+.fanart-mstar-tile {
+  box-shadow: 0 0 0 1px rgba(255, 220, 160, 0.22), 0 0 10px rgba(255, 210, 140, 0.18);
+}
+.fanart-mstar-dust {
+  background: radial-gradient(circle, rgba(255, 240, 200, 0.95) 0%, rgba(255, 214, 140, 0.55) 40%, rgba(201, 163, 92, 0.15) 75%);
+}
+.fanart-mstar.is-formed .fanart-mstar-tile {
+  animation: fanart-mstar-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
+}
+.fanart-mstar.is-formed .fanart-mstar-dust {
+  animation:
+    fanart-mstar-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both,
+    fanart-mstar-dust 4.2s ease-in-out calc(var(--d) + 0.9s) infinite;
+}
+.fanart-mstar-body {
+  animation: fanart-mstar-float 7s ease-in-out infinite;
+  transition: filter 0.5s ease;
+}
+.fanart-mstar:hover .fanart-mstar-body,
+.fanart-mstar:focus-visible .fanart-mstar-body {
+  filter: brightness(1.12);
+}
+.fanart-mstar-hint {
+  animation: fanart-mstar-hint 2.8s ease-in-out infinite;
+}
+@keyframes fanart-mstar-in {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fanart-mstar-dust {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@keyframes fanart-mstar-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes fanart-mstar-hint {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.fanart-spread-sky {
   opacity: 0;
-  animation: fanart-core 2.3s ease-in both;
+  animation: fanart-spread-sky 1.75s ease-in-out forwards;
 }
-@keyframes fanart-core {
-  0%, 50% { opacity: 0; transform: scale(0.2); }
-  100% { opacity: 1; transform: scale(1.1); }
+.fanart-spread-tile {
+  animation: fanart-spread-tile 1.25s cubic-bezier(0.55, 0, 0.25, 1) both;
 }
-.fanart-bloom {
-  width: 260vmax;
-  height: 260vmax;
-  margin: -130vmax 0 0 -130vmax;
-  background: radial-gradient(circle, rgba(255, 244, 214, 0.95) 0%, rgba(255, 222, 160, 0.85) 18%, rgba(255, 200, 120, 0.35) 40%, transparent 68%);
-  animation: fanart-bloom 1.5s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+.fanart-spread-bloom {
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 244, 214, 0.95) 0%, rgba(255, 222, 160, 0.7) 25%, rgba(255, 200, 120, 0.25) 50%, transparent 70%);
+  animation: fanart-spread-bloom 1.75s ease-out forwards;
 }
-.fanart-door.is-blooming .fanart-door-sky {
-  animation: fanart-fade-out 0.8s ease-out 0.65s forwards;
+@keyframes fanart-spread-sky {
+  0% { opacity: 0; }
+  45%, 56% { opacity: 1; }
+  100% { opacity: 0; }
 }
-@keyframes fanart-door-breathe {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.18); }
+@keyframes fanart-spread-tile {
+  0% { transform: none; opacity: 1; }
+  65% { opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(var(--s)); opacity: 0; }
 }
-@keyframes fanart-door-break {
-  0% { transform: scale(1); opacity: 1; }
-  40% { transform: scale(1.25); opacity: 1; }
-  100% { transform: scale(0); opacity: 0; }
-}
-@keyframes fanart-door-hint {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 0.95; }
-}
-@keyframes fanart-shard {
-  0% { transform: translate(0, 0) rotate(0deg) scale(0.3); opacity: 0; }
-  8% { opacity: 1; }
-  40% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 1; }
-  52% { transform: translate(calc(var(--x) * 1.06), calc(var(--y) * 1.06)) rotate(var(--r)) scale(1); opacity: 0.9; }
-  100% { transform: translate(0, 0) rotate(calc(var(--r) * 2)) scale(0.25); opacity: 1; }
-}
-@keyframes fanart-bloom {
-  0% { transform: scale(0.004); opacity: 1; }
-  43% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.1); opacity: 0; }
-}
-@keyframes fanart-fade-out {
-  to { opacity: 0; }
+@keyframes fanart-spread-bloom {
+  0%, 25% { opacity: 0; transform: scale(0.2); }
+  55% { opacity: 0.9; transform: scale(45); }
+  100% { opacity: 0; transform: scale(70); }
 }
 @media (prefers-reduced-motion: reduce) {
   .msg-star-glyph { opacity: 1; transform: none; }
-  .msg-star-field.is-lit .msg-star-glyph, .msg-star-field.is-lit .msg-star-flash { animation: none; }
+  .msg-star-field.is-lit .msg-star-glyph,
+  .msg-star-field.is-lit .msg-star-flash,
+  .msg-star-field.is-lit .msg-star-twinkle { animation: none; }
   .msg-tribute { transition: opacity 0.4s; transform: none; }
-  .fanart-door-star, .fanart-door-hint { animation: none; }
+  .fanart-mstar-tile, .fanart-mstar-dust { opacity: 1; transform: none; }
+  .fanart-mstar.is-formed .fanart-mstar-tile, .fanart-mstar.is-formed .fanart-mstar-dust,
+  .fanart-mstar-body, .fanart-mstar-hint { animation: none; }
 }

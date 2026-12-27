@@ -37,12 +37,38 @@ function pseudoRandom(seed: number) {
   return value - Math.floor(value);
 }
 
+/**
+ * 별빛 색온도 - 푸른 흰색부터 주황빛까지(실제 밤하늘처럼 흰색·연노랑이 가장 많다). [r, g, b, 비중]
+ * 기존 금빛 분위기에 맞게 따뜻한 쪽을 조금 더 둔다.
+ */
+const STAR_TEMPERATURES: [number, number, number, number][] = [
+  [205, 222, 255, 0.14],
+  [244, 246, 255, 0.24],
+  [255, 244, 224, 0.3],
+  [255, 226, 180, 0.21],
+  [255, 204, 150, 0.11],
+];
+
+function pickTemperature(r: number): string {
+  let acc = 0;
+  for (const [cr, cg, cb, w] of STAR_TEMPERATURES) {
+    acc += w;
+    if (r < acc) return `${cr},${cg},${cb}`;
+  }
+  const last = STAR_TEMPERATURES[STAR_TEMPERATURES.length - 1];
+  return `${last[0]},${last[1]},${last[2]}`;
+}
+
 interface MessageStar {
   letter: Letter;
   left: number;
   top: number;
   size: number;
   baseOpacity: number;
+  /** 별빛 색(r,g,b) - 색온도. */
+  color: string;
+  /** 가장 밝은 몇 개만 아주 옅은 십자 빛살을 단다. */
+  bright: boolean;
   delay: number;
   duration: number;
   /** 이 별이 켜지는 시각(초, 점등 시작 기준). */
@@ -84,8 +110,11 @@ function layoutStars(letters: Letter[]): MessageStar[] {
     top: 8 + Math.floor(cells[i] / cols) * stepY + Math.random() * stepY * (20 / 29),
     lightDelay: lightAt[i],
     hasMessage: !!(letter.message_2027 && letter.message_2027.trim()),
-    size: 12 + pseudoRandom(i * 5.3 + 3) * 6,
-    baseOpacity: 0.55 + pseudoRandom(i * 6.1 + 4) * 0.3,
+    // 밝기(등급) - 어두운 별이 많고 밝은 별은 드물게. 크기·불투명도가 함께 커진다.
+    size: 1.7 + Math.pow(pseudoRandom(i * 5.3 + 3), 1.6) * 2.9,
+    baseOpacity: 0.6 + Math.pow(pseudoRandom(i * 5.3 + 3), 1.6) * 0.4,
+    color: pickTemperature(pseudoRandom(i * 6.1 + 4)),
+    bright: Math.pow(pseudoRandom(i * 5.3 + 3), 1.6) > 0.62,
     delay: pseudoRandom(i * 7.9 + 5) * 3,
     duration: 3.5 + pseudoRandom(i * 8.8 + 6) * 3,
   }));
@@ -290,7 +319,7 @@ export default function SurpriseMessageStars({
             opacity: dimmed ? 0.35 : 1,
             "--d": `${star.lightDelay.toFixed(2)}s`,
           } as React.CSSProperties;
-          const starClass = `absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center transition-opacity duration-1000 ${lit ? "" : "pointer-events-none"}`;
+          const starClass = `msg-star-button absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center transition-opacity duration-1000 ${lit ? "" : "pointer-events-none"}`;
           const content = (
             <>
               {/* 메시지가 떠오르는 동안 그 별 뒤로 번지는 빛(정지 그라데이션 + 투명도만 바뀐다). */}
@@ -301,36 +330,49 @@ export default function SurpriseMessageStars({
                   style={{ opacity: isLit ? 1 : 0 }}
                 />
               )}
-              {/* 켜지는 순간 번쩍이는 빛(한 번만) */}
+              {/* 켜지는 순간 번지는 빛(한 번만, 그 별의 색) */}
               <span
                 aria-hidden
-                className="msg-star-flash pointer-events-none absolute left-1/2 top-1/2 -ml-8 -mt-8 h-16 w-16 rounded-full bg-[radial-gradient(circle,rgba(255,236,190,0.75)_0%,rgba(255,214,140,0.2)_38%,transparent_70%)]"
+                className="msg-star-flash pointer-events-none absolute left-1/2 top-1/2 -ml-8 -mt-8 h-16 w-16 rounded-full"
+                style={{ background: `radial-gradient(circle, rgba(${star.color},0.7) 0%, rgba(${star.color},0.16) 38%, transparent 70%)` }}
               />
-              <span className="msg-star-glyph relative flex">
-              <motion.svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="relative text-star drop-shadow-[0_0_4px_rgba(255,230,167,0.55)]"
-                style={{ width: star.size, height: star.size }}
-                animate={
-                  prefersReducedMotion
-                    ? undefined
-                    : isLit
-                      ? { opacity: 1, scale: 1.9 }
-                      : { opacity: [star.baseOpacity, star.baseOpacity + 0.3, star.baseOpacity], scale: [1, 1.15, 1] }
-                }
-                transition={
-                  isLit
-                    ? { duration: 1, ease: "easeOut" }
-                    : {
-                        opacity: { duration: star.duration, delay: star.delay, repeat: Infinity, ease: "easeInOut" },
-                        scale: { duration: star.duration, delay: star.delay, repeat: Infinity, ease: "easeInOut" },
-                      }
-                }
-                whileHover={{ opacity: 1, scale: 1.4, transition: { duration: 0.25 } }}
-              >
-                <path fill="currentColor" d="M12 1.5l3.2 6.7 7.3 1.1-5.3 5.2 1.3 7.3-6.5-3.5-6.5 3.5 1.3-7.3-5.3-5.2 7.3-1.1z" />
-              </motion.svg>
+              {/* 별빛 - 둥근 빛점 + 번짐(밝은 별만 옅은 십자 빛살). 아이콘 모양 없이 실제 밤하늘의 별처럼. */}
+              <span aria-hidden className="msg-star-glyph relative flex items-center justify-center">
+                <span
+                  className={`msg-star-twinkle relative flex items-center justify-center ${isLit ? "is-focus" : ""}`}
+                  style={{ "--tw": `${star.duration.toFixed(1)}s`, "--tw-d": `${star.delay.toFixed(1)}s` } as React.CSSProperties}
+                >
+                  {star.bright && (
+                    <>
+                      <span
+                        className="absolute h-px"
+                        style={{
+                          width: star.size * 9,
+                          opacity: star.baseOpacity * 0.7,
+                          background: `linear-gradient(to right, transparent, rgba(${star.color},0.75), transparent)`,
+                        }}
+                      />
+                      <span
+                        className="absolute w-px"
+                        style={{
+                          height: star.size * 9,
+                          opacity: star.baseOpacity * 0.7,
+                          background: `linear-gradient(to bottom, transparent, rgba(${star.color},0.75), transparent)`,
+                        }}
+                      />
+                    </>
+                  )}
+                  <span
+                    className="relative rounded-full"
+                    style={{
+                      width: star.size,
+                      height: star.size,
+                      opacity: star.baseOpacity,
+                      background: `rgb(${star.color})`,
+                      boxShadow: `0 0 ${(star.size * 1.6).toFixed(1)}px ${(star.size * 0.5).toFixed(1)}px rgba(${star.color},0.85), 0 0 ${(star.size * 5).toFixed(1)}px ${(star.size * 1.4).toFixed(1)}px rgba(${star.color},0.28)`,
+                    }}
+                  />
+                </span>
               </span>
             </>
           );

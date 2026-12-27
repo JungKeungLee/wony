@@ -9,7 +9,7 @@ import FanArtCard from "./FanArtCard";
 import FanArtModal from "./FanArtModal";
 import FanArtStarMosaic from "./FanArtStarMosaic";
 import FanArtRingGallery from "./FanArtRingGallery";
-import FanArtStarPortal from "./FanArtStarPortal";
+import FanArtMosaicStar from "./FanArtMosaicStar";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { FANART_STAR_OPEN_EVENT } from "./FanArtStarButton";
 import StatusToast from "@/components/ui/StatusToast";
@@ -78,11 +78,8 @@ export default function FanArtGallery() {
   const [ringOpen, setRingOpen] = useState(false);
   const [ringIndex, setRingIndex] = useState(0);
   const [ringIntroPlayed, setRingIntroPlayed] = useState(false);
-  /** 전시관 입구(가운데 별) - "모두의 별 보기"는 위·아래 버튼 모두 이 별부터 띄우고, 별을 눌러야 전시관이 열린다. */
-  const [doorOpen, setDoorOpen] = useState(false);
-  const closeDoor = useCallback(() => setDoorOpen(false), []);
   const enterRing = useCallback(() => {
-    // 별빛이 화면을 덮은 순간 전시관을 뒤에 연다 - 들어올 때마다 작품이 하나씩 떠오르는 등장을 다시 보여준다
+    // 모자이크 별의 작품들이 화면을 채운 순간 전시관을 뒤에 연다 - 들어올 때마다 작품이 하나씩 떠오르는 등장을 다시 보여준다
     setActiveIndex(null);
     setRingIntroPlayed(false);
     setRingOpen(true);
@@ -109,8 +106,8 @@ export default function FanArtGallery() {
   if (mosaicRequested && status === "success" && arts.length > 0) {
     setMosaicRequested(false);
     setActiveIndex(null);
-    if (isPublicMode) setDoorOpen(true);
-    else setMosaicOpen(true);
+    // 정식 공개·미리보기 화면은 상단 버튼이 없고, 모자이크 별 자체가 감상 시작 버튼이다.
+    if (!isPublicMode) setMosaicOpen(true);
   }
   const columnCount = useColumnCount();
   const columns = useMemo(() => distribute(arts, columnCount), [arts, columnCount]);
@@ -211,30 +208,15 @@ export default function FanArtGallery() {
   if (isPublicMode) {
     return (
       <>
-        <section className="relative flex flex-col items-center gap-7 overflow-hidden px-6 pb-36 pt-14 text-center sm:pt-20">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[720px] max-w-[140vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,214,140,0.12),transparent_68%)]"
-          />
-          <span className="relative font-display text-[11px] tracking-[0.5em] text-star/75">STARLIGHT GALLERY</span>
-          <p className="relative break-keep font-serif-kr text-base leading-relaxed text-text-soft sm:text-lg">
-            {arts.length}점의 마음이 별빛 전시관에 걸려 있습니다.
-            <br />
-            불을 켜고, 한 점씩 천천히 둘러보세요.
+        <section className="relative flex flex-col items-center gap-5 overflow-x-clip px-4 pb-32 pt-6 text-center sm:pt-10">
+          <span className="font-display text-[11px] tracking-[0.5em] text-star/75">STARLIGHT GALLERY</span>
+          <p className="break-keep font-serif-kr text-base leading-relaxed text-text-soft sm:text-lg">
+            {arts.length}점의 마음이 모여 하나의 별이 되었습니다.
           </p>
-          <button
-            type="button"
-            onClick={() => setDoorOpen(true)}
-            className="group relative mt-2 inline-flex items-center gap-3 border border-star/50 px-10 py-4 text-base tracking-[0.25em] text-star shadow-[0_0_40px_-12px_rgba(255,214,140,0.6)] transition-colors hover:border-star hover:bg-star/10 sm:px-14 sm:py-5 sm:text-lg"
-          >
-            <span aria-hidden className="inline-block transition-transform duration-700 group-hover:rotate-[72deg]">
-              ✦
-            </span>
-            모두의 별 보기
-          </button>
+          <div className="mt-6 sm:mt-8">
+            <FanArtMosaicStar arts={arts} ringOpen={ringOpen} onEnter={enterRing} />
+          </div>
         </section>
-
-        <FanArtStarPortal open={doorOpen} lockScroll={!ringOpen} onCancel={closeDoor} onEnter={enterRing} onDone={closeDoor} />
 
         <FanArtRingGallery
           arts={arts}
