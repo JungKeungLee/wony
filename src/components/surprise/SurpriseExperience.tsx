@@ -5,6 +5,7 @@ import { useReducedMotion } from "framer-motion";
 import SurpriseOpening from "./SurpriseOpening";
 import SurpriseIntro from "./SurpriseIntro";
 import SurpriseConstellation from "./SurpriseConstellation";
+import SurprisePeople, { preloadHiddenPeopleScenes } from "./SurprisePeople";
 import SurpriseMessage from "./SurpriseMessage";
 import SurpriseMemories from "./SurpriseMemories";
 import SurpriseMessageStars from "./SurpriseMessageStars";
@@ -24,6 +25,8 @@ export default function SurpriseExperience() {
   const [stageStarted, setStageStarted] = useState(!stageMode);
   const [introDone, setIntroDone] = useState(false);
   const [montageDone, setMontageDone] = useState(false);
+  /** 열두 달의 별자리 다음 "함께 빛난 사람들" 연출이 끝났는지 */
+  const [peopleDone, setPeopleDone] = useState(false);
   /** 무대 모드 2027 메시지 연출이 진행 중인지(자동 스크롤은 그동안 멈춰 있다) / 진행자가 그 연출을 멈췄는지. */
   const [messageShowActive, setMessageShowActive] = useState(false);
   const [messageShowHeld, setMessageShowHeld] = useState(false);
@@ -34,8 +37,13 @@ export default function SurpriseExperience() {
   const { state, pause, resume, controlRef } = useAutoScroll({
     stopAtRef: finalMessageRef,
     // 오프닝과 사진 몽타주가 모두 끝나기 전에는 자동 스크롤이 절대 움직이지 않는다.
-    enabled: !prefersReducedMotion && introDone && montageDone,
+    enabled: !prefersReducedMotion && introDone && montageDone && peopleDone,
   });
+
+  // 별자리가 나오는 동안 인물 연출 첫 두 장면 이미지를 미리 받아 둔다.
+  useEffect(() => {
+    if (introDone) preloadHiddenPeopleScenes([0, 1]);
+  }, [introDone]);
 
   const showControl = state === "running" || state === "paused";
   /** 진행자 멈춤/재개 - 메시지 연출 중에는 연출을, 그 밖에는 자동 스크롤을 멈추고 다시 진행한다. */
@@ -99,7 +107,7 @@ export default function SurpriseExperience() {
 
   // "See you in 2027 ✦" 도달 여부 확인은 Intro/사진 몽타주가 모두 끝난 뒤에만
   // 시작한다 - 그 전에는(마운트 직후 포함) 절대 엔딩 트리거를 감시하지 않는다.
-  const endingTriggerArmed = introDone && montageDone;
+  const endingTriggerArmed = introDone && montageDone && peopleDone;
 
   if (!stageStarted) {
     return (
@@ -128,6 +136,7 @@ export default function SurpriseExperience() {
       {introDone && !montageDone && (
         <SurpriseConstellation onComplete={() => setMontageDone(true)} />
       )}
+      {montageDone && !peopleDone && <SurprisePeople onComplete={() => setPeopleDone(true)} />}
 
       <SurpriseIntro ready={introDone} />
       <SurpriseMessage />

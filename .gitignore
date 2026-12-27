@@ -50,3 +50,6 @@ next-env.d.ts
 # 빌드 시 생성되는 WebP (scripts/optimize-static-images.mjs, cloudflare 브랜치 전용)
 /public/images/hero/main.webp
 /public/images/phone-home.webp
+
+# 히든 페이지 인물 프로필 이미지 - 공개 저장소에 올리지 않는다(비공개 보관본에서 복구: scripts/people-assets.mjs)
+/public/images/people/
