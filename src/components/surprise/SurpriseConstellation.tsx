@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { TIMELINE_DATA } from "@/data/timeline";
 import RevealChars from "./RevealChars";
@@ -263,6 +263,87 @@ export default function SurpriseConstellation({ onComplete }: SurpriseConstellat
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+const PREWARM_MS = 3400;
+const PREWARM_LINE = "10,8 28,56 50,25 72,56 90,8";
+
+/**
+ * 무대 모드 시작 화면(정지 화면)에서 W 별자리와 같은 효과(계절 조명 전환, 별빛 그림자·반짝임, 금빛 선, 자막 흐림)를
+ * 화면에 드러나지 않게(투명도 0.5% - 밝기 한 단계 미만) 한 번 그려 둔다. 브라우저가 이 효과들의 GPU 셰이더를 처음 만들 때 생기는 멈칫함(측정: 첫 재생
+ * W 3~5월에 0.2초 안팎 끊김 여러 번)을 움직임이 없는 시작 화면으로 옮긴다. 약 3.4초 뒤 스스로 사라진다.
+ */
+export function ConstellationPrewarm() {
+  const reduced = useReducedMotion() ?? false;
+  const [phase, setPhase] = useState(0);
+  const [done, setDone] = useState(false);
+  const capRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (reduced) return;
+    const timers = [
+      window.setTimeout(() => setPhase(1), 50),
+      window.setTimeout(() => setPhase(2), 800),
+      window.setTimeout(() => setPhase(3), 1550),
+      window.setTimeout(async () => {
+        const el = capRef.current;
+        for (let k = 0; k < 2 && el?.animate; k++) {
+          const a = el.animate([{ opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(6px)" }], { duration: 350, fill: "forwards" });
+          await a.finished.catch(() => {});
+          a.cancel();
+        }
+      }, 900),
+      window.setTimeout(() => setDone(true), PREWARM_MS),
+    ];
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [reduced]);
+
+  if (reduced || done) return null;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 flex flex-col items-center justify-center overflow-hidden bg-[#04050b]"
+      style={{ opacity: 0.005 }}
+    >
+      <div className="mc-milkyway" />
+      {DEPTH_LAYERS.map((layer) => (
+        <div key={layer.cls} className={`mc-depth ${layer.cls}`} style={{ opacity: layer.alpha }}>
+          {layer.stars.slice(0, 6).map((d, i) => (
+            <span key={i} className="mc-dust" style={{ left: `${d.x}%`, top: `${d.y}%`, width: d.size, height: d.size }} />
+          ))}
+        </div>
+      ))}
+      {SEASONS.map((s, i) => (
+        <div key={s} className={`mc-light mc-light-${s}`} style={{ opacity: phase === i ? 1 : 0, transitionDuration: "700ms" }} />
+      ))}
+      <div className="mc-vignette" />
+      <div className="mc-sky relative aspect-[3/2]">
+        <div className="mc-halo is-on" />
+        <svg viewBox={`0 0 100 ${VIEW_H}`} className="absolute inset-0 h-full w-full overflow-visible">
+          <polyline points={PREWARM_LINE} pathLength={1} fill="none" stroke={GOLD} strokeWidth={0.3} className="mc-line is-drawn" />
+          <polyline points={PREWARM_LINE} pathLength={1} fill="none" stroke="#fff3d6" strokeWidth={0.75} className="mc-flow" />
+        </svg>
+        {[...SEASONS.map((s) => STAR_COLOR[s]), GOLD].map((color, i) => (
+          <div key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${15 + i * 15}%`, top: "40%" }}>
+            <span
+              className={`mc-star is-lit ${i % 2 ? "is-current" : ""} ${i === 4 ? "is-gold" : ""}`}
+              style={{ width: 8 + i, height: 8 + i, "--mc-color": color } as CSSProperties}
+            />
+            <span className="mc-label font-display is-lit" style={{ color }}>{MONTH_ABBR[i]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mc-caption flex flex-col items-center">
+        <div ref={capRef} className="flex flex-col items-center gap-2">
+          <span className="font-display text-[10px] tracking-[0.5em] sm:text-xs">{TIMELINE_DATA[0].monthLabel}</span>
+          <p className="caption-legible break-keep font-serif-kr text-sm sm:text-base">
+            <RevealChars text={TIMELINE_DATA[0].quote} delayMs={0} stepMs={40} durationMs={600} />
+          </p>
+        </div>
+        <p className={`mc-wony font-display ${phase >= 1 ? "is-on" : ""}`}>WONY</p>
       </div>
     </div>
   );

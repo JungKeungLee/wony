@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import SurpriseOpening from "./SurpriseOpening";
 import SurpriseIntro from "./SurpriseIntro";
-import SurpriseConstellation from "./SurpriseConstellation";
+import SurpriseConstellation, { ConstellationPrewarm } from "./SurpriseConstellation";
 import SurprisePeople, { preloadHiddenPeopleScenes } from "./SurprisePeople";
 import SurpriseMessage from "./SurpriseMessage";
 import SurpriseMemories from "./SurpriseMemories";
@@ -130,6 +130,7 @@ export default function SurpriseExperience() {
   if (!stageStarted) {
     return (
       <main className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-8 bg-bg px-6 text-center">
+        <ConstellationPrewarm />
         <span className="font-display text-xs tracking-[0.5em] text-star">THE FINAL PAGE</span>
         <button
           type="button"
