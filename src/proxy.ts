@@ -15,6 +15,12 @@ import {
 } from "@/lib/previewAuth";
 import { isKnownApiPath } from "@/lib/apiPaths";
 import { getServerLaunchPhase } from "@/server/launchClock";
+import { isValidAdminKey, setAdminSession } from "@/server/adminAuth";
+import { clientIp } from "@/server/http";
+import { assertLoginNotLocked, clearLoginFailures, enforceRateLimit, recordLoginFailure } from "@/server/rateLimit";
+
+/** 운영자 전용 링크의 query parameter 이름(?operator=관리자 키). */
+const OPERATOR_QUERY_KEY = "operator";
 
 /**
  * WONY 팬사이트 · contribute(참여용 사전 공개) 모드에서 정식 공개용 URL을 직접
@@ -79,6 +85,11 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
   }
 
+  // 운영자 전용 링크: 미리보기와 관리자 로그인을 한 번에 처리한다(별도 /admin 로그인 없이 기존 관리 기능 사용).
+  if (request.nextUrl.searchParams.has(OPERATOR_QUERY_KEY)) {
+    return handleOperatorLink(request);
+  }
+
   const suppliedKey = request.nextUrl.searchParams.get(PREVIEW_QUERY_KEY);
   const signedCookieValue = isValidPreviewKey(suppliedKey) ? await createPreviewCookieValue() : null;
 
@@ -135,6 +146,48 @@ export async function proxy(request: NextRequest) {
   redirectUrl.pathname = "/";
   redirectUrl.search = "";
   return NextResponse.redirect(redirectUrl);
+}
+
+/**
+ * 운영자 전용 링크(?operator=관리자 키). /admin 로그인과 같은 검증(ADMIN_KEY 해시 비교, IP별 횟수 제한,
+ * 15분 5회 실패 잠금)을 서버에서 거친 뒤에만 기존 관리자 서명 쿠키(wony_admin, HttpOnly·Strict·12시간)와
+ * 전체 미리보기 쿠키를 함께 발급한다. 키가 틀리면 쿠키 없이 일반 방문자와 같은 화면으로 보낸다.
+ * 어느 경우든 키는 주소에서 지워 기록·공유에 남지 않게 한다. 미리보기 링크(?previewFull=)에는 관리자 권한이 없다.
+ */
+async function handleOperatorLink(request: NextRequest): Promise<NextResponse> {
+  const redirectUrl = request.nextUrl.clone();
+  const suppliedKey = redirectUrl.searchParams.get(OPERATOR_QUERY_KEY);
+  redirectUrl.searchParams.delete(OPERATOR_QUERY_KEY);
+  const response = NextResponse.redirect(redirectUrl);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
+
+  const ip = clientIp(request);
+  try {
+    assertLoginNotLocked(ip);
+    await enforceRateLimit("login", ip);
+    if (!(await isValidAdminKey(suppliedKey))) {
+      recordLoginFailure(ip);
+      return response;
+    }
+  } catch {
+    return response; // 잠금·횟수 제한·설정 누락 - 권한 없이 진행
+  }
+  clearLoginFailures(ip);
+
+  const previewValue = await createPreviewCookieValue();
+  if (previewValue) {
+    response.cookies.set(PREVIEW_COOKIE_NAME, previewValue, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
+    });
+  }
+  // 관리자 서명 쿠키 + 관리 화면 표시 쿠키(기존 /admin 로그인과 같은 함수, 12시간).
+  await setAdminSession(response);
+  return response;
 }
 
 /**
