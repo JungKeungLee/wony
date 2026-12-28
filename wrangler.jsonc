@@ -32,6 +32,8 @@
 		{ "name": "RL_ADMIN", "namespace_id": "7002", "simple": { "limit": 60, "period": 60 } },
 		{ "name": "RL_SUBMIT", "namespace_id": "7003", "simple": { "limit": 5, "period": 60 } }
 	],
+	// 운영자 전용 링크 토큰(해시만 저장, scripts/operator-token.mjs로 발급·폐기) - src/server/adminAuth.ts
+	"kv_namespaces": [{ "binding": "OPERATOR_TOKENS", "id": "7294879492474b44bb63f55ed326a3f9" }],
 	"observability": {
 		"enabled": true
 	}

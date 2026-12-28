@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { NextResponse } from "next/server";
 import { ADMIN_UI_COOKIE_NAME } from "@/lib/siteMode";
 import { ApiError } from "./http";
@@ -53,7 +54,80 @@ function readCookie(request: Request, name: string): string | undefined {
 }
 
 export async function isAdminRequest(request: Request): Promise<boolean> {
-  return verifySessionValue(readCookie(request, ADMIN_COOKIE_NAME));
+  return (
+    (await verifySessionValue(readCookie(request, ADMIN_COOKIE_NAME))) ||
+    (await verifyOperatorSession(readCookie(request, OPERATOR_COOKIE_NAME)))
+  );
+}
+
+/*
+ * 운영자 전용 링크 - /operator#t=토큰. 토큰은 주소의 # 뒤에 있어 서버·Cloudflare 요청 기록에 남지 않고,
+ * 페이지가 POST 본문으로 /api/admin/operator-redeem 에 보낸다. 토큰 원문은 어디에도 저장하지 않고
+ * Workers KV(OPERATOR_TOKENS)에 SHA-256 해시 → {label, exp, used, revoked}만 둔다(scripts/operator-token.mjs로 발급·폐기).
+ * - 유효기간: exp(초)가 지나면 거부. 재사용 방지: 처음 교환할 때 used=true로 바꿔 같은 링크는 다시 못 쓴다.
+ * - 교환에 성공한 브라우저에는 토큰 유효기간까지 운영자 서명 쿠키(wony_operator, HttpOnly·Strict)를 준다.
+ *   관리자 API는 매번 KV에서 폐기 여부를 다시 보므로, 폐기하면 그 즉시 권한이 사라진다.
+ */
+export const OPERATOR_COOKIE_NAME = "wony_operator";
+const OPERATOR_CONTEXT = "wony-operator-session:v1";
+
+type OperatorRecord = { label?: string; exp: number; used?: boolean; revoked?: boolean; usedAt?: number };
+type OperatorStore = {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expiration?: number }): Promise<void>;
+};
+
+async function operatorStore(): Promise<OperatorStore | null> {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    return (env as unknown as { OPERATOR_TOKENS?: OperatorStore }).OPERATOR_TOKENS ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function readOperatorRecord(store: OperatorStore, hash: string): Promise<OperatorRecord | null> {
+  try {
+    const raw = await store.get(`op:${hash}`);
+    const rec = raw ? (JSON.parse(raw) as OperatorRecord) : null;
+    return rec && Number.isSafeInteger(rec.exp) ? rec : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 토큰을 한 번만 교환한다. 성공하면 해시와 만료 시각(초)을, 없거나·만료·폐기·이미 사용이면 null. */
+export async function redeemOperatorToken(token: unknown): Promise<{ hash: string; exp: number } | null> {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
+  const store = await operatorStore();
+  if (!store) return null;
+  const hash = await sha256(token);
+  const rec = await readOperatorRecord(store, hash);
+  const now = Math.floor(Date.now() / 1000);
+  if (!rec || rec.revoked || rec.used || rec.exp <= now) return null;
+  await store.put(`op:${hash}`, JSON.stringify({ ...rec, used: true, usedAt: now }), { expiration: rec.exp + 86400 });
+  return { hash, exp: rec.exp };
+}
+
+export async function setOperatorSession(response: NextResponse, hash: string, exp: number): Promise<void> {
+  const maxAge = Math.max(0, exp - Math.floor(Date.now() / 1000));
+  const value = `${hash}.${exp}.${await hmacSha256(signingSecret(), `${OPERATOR_CONTEXT}:${hash}:${exp}`)}`;
+  response.cookies.set(OPERATOR_COOKIE_NAME, value, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge });
+  // 관리 버튼 표시용(권한 아님) - 운영자 세션과 같은 기간.
+  response.cookies.set(ADMIN_UI_COOKIE_NAME, "1", { secure: true, sameSite: "lax", path: "/", maxAge });
+}
+
+async function verifyOperatorSession(value: string | undefined): Promise<boolean> {
+  if (!value || !serverSecret("ADMIN_SIGNING_SECRET")) return false;
+  const match = /^([A-Za-z0-9_-]{43})\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(value);
+  if (!match) return false;
+  const [, hash, expText, sig] = match;
+  const exp = Number(expText);
+  if (!Number.isSafeInteger(exp) || exp <= Math.floor(Date.now() / 1000)) return false;
+  if (!timingSafeEqual(sig, await hmacSha256(signingSecret(), `${OPERATOR_CONTEXT}:${hash}:${exp}`))) return false;
+  const store = await operatorStore();
+  const rec = store ? await readOperatorRecord(store, hash) : null;
+  return !!rec && !rec.revoked && rec.exp === exp;
 }
 
 export async function requireAdmin(request: Request): Promise<void> {
@@ -76,4 +150,5 @@ export async function setAdminSession(response: NextResponse): Promise<void> {
 
 export function clearAdminSession(response: NextResponse): void {
   response.cookies.set(ADMIN_COOKIE_NAME, "", { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 0 });
+  response.cookies.set(OPERATOR_COOKIE_NAME, "", { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 0 });
 }

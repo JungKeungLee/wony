@@ -15,6 +15,7 @@ export const ADMIN_OPS = [
   "session",
   "login",
   "logout",
+  "operator-redeem",
   "archive-entry-create",
   "archive-entry-update",
   "archive-entry-delete",

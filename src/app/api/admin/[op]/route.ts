@@ -3,9 +3,13 @@ import {
   clearAdminSession,
   isAdminRequest,
   isValidAdminKey,
+  redeemOperatorToken,
   requireAdmin,
   setAdminSession,
+  setOperatorSession,
 } from "@/server/adminAuth";
+import { PREVIEW_COOKIE_NAME } from "@/lib/siteMode";
+import { createPreviewCookieValue, PREVIEW_COOKIE_MAX_AGE_SECONDS } from "@/lib/previewAuth";
 import { ADMIN_WRITE_HANDLERS } from "@/server/adminOps";
 import { ApiError, assertSameOrigin, clientIp, errorResponse, jsonResponse, readJson } from "@/server/http";
 import {
@@ -56,6 +60,32 @@ export async function POST(request: Request, ctx: RouteContext<"/api/admin/[op]"
       clearLoginFailures(ip);
       const response = jsonResponse({ admin: true });
       await setAdminSession(response);
+      return response;
+    }
+
+    // 운영자 전용 링크 교환 - 토큰은 본문으로만 받고 기록하지 않는다. 검증·횟수 제한·잠금은 로그인과 같다.
+    if (op === "operator-redeem") {
+      assertLoginNotLocked(ip);
+      await enforceRateLimit("login", ip);
+      const { token } = await readJson(request, 1024);
+      const redeemed = await redeemOperatorToken(token);
+      if (!redeemed) {
+        recordLoginFailure(ip);
+        throw new ApiError(401, "invalid-operator-link", "만료되었거나 이미 사용된 링크입니다.");
+      }
+      clearLoginFailures(ip);
+      const response = jsonResponse({ admin: true });
+      await setOperatorSession(response, redeemed.hash, redeemed.exp);
+      const preview = await createPreviewCookieValue();
+      if (preview) {
+        response.cookies.set(PREVIEW_COOKIE_NAME, preview, {
+          httpOnly: true,
+          secure: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: PREVIEW_COOKIE_MAX_AGE_SECONDS,
+        });
+      }
       return response;
     }
 

@@ -16,6 +16,8 @@ import {
 import { isKnownApiPath } from "@/lib/apiPaths";
 import { getServerLaunchPhase } from "@/server/launchClock";
 
+const OPERATOR_PATH = "/operator";
+
 /**
  * WONY 팬사이트 · contribute(참여용 사전 공개) 모드에서 정식 공개용 URL을 직접
  * 입력해도 열리지 않도록 막는다. Navigation/Footer에서 메뉴를 숨기는 것만으로는
@@ -77,6 +79,14 @@ export async function proxy(request: NextRequest) {
   if (hasFileExtension(pathname) || pathname.startsWith("/_next/")) {
     if (process.env.NODE_ENV !== "production") return NextResponse.next();
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "public, max-age=300" } });
+  }
+
+  // 운영자 전용 링크 교환 화면(/operator#t=토큰) - 공개 전에도 열어 둔다. 화면에는 교환 기능만 있고,
+  // 권한은 /api/admin/operator-redeem 이 토큰을 검증한 뒤에만 생긴다.
+  if (pathname === OPERATOR_PATH) {
+    const response = rewriteToMode(request, "public");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
   }
 
   const suppliedKey = request.nextUrl.searchParams.get(PREVIEW_QUERY_KEY);
