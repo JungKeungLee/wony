@@ -1,5 +1,5 @@
 import type { NextResponse } from "next/server";
-import { ADMIN_UI_COOKIE_NAME } from "@/lib/siteMode";
+import { ADMIN_EDIT_COOKIE_NAME, ADMIN_UI_COOKIE_NAME } from "@/lib/siteMode";
 import { ApiError } from "./http";
 import { hmacSha256, sha256, timingSafeEqual } from "./signing";
 import { serverSecret } from "./supabaseAdmin";
@@ -72,8 +72,11 @@ export async function setAdminSession(response: NextResponse): Promise<void> {
   });
   // 관리 버튼 표시용(권한 아님). 기존 미리보기 진입 때와 같은 쿠키를 함께 심어 관리 화면이 보이게 한다.
   response.cookies.set(ADMIN_UI_COOKIE_NAME, "1", { secure: true, sameSite: "lax", path: "/", maxAge: ADMIN_SESSION_SECONDS });
+  // 수정·삭제 버튼은 관리자 로그인 때만 보이게(미리보기 링크와 분리) - 서명 쿠키와 같은 시간 동안 유지.
+  response.cookies.set(ADMIN_EDIT_COOKIE_NAME, "1", { secure: true, sameSite: "lax", path: "/", maxAge: ADMIN_SESSION_SECONDS });
 }
 
 export function clearAdminSession(response: NextResponse): void {
   response.cookies.set(ADMIN_COOKIE_NAME, "", { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 0 });
+  response.cookies.set(ADMIN_EDIT_COOKIE_NAME, "", { secure: true, sameSite: "lax", path: "/", maxAge: 0 });
 }
