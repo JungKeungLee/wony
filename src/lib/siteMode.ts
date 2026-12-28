@@ -85,10 +85,3 @@ export const PREVIEW_QUERY_KEY = "previewFull";
  * 보일 수 있으므로, 실제 비인가 삭제 차단은 DB 권한(RLS)에서 해야 한다.
  */
 export const ADMIN_UI_COOKIE_NAME = "wony_admin_ui";
-
-/**
- * 수정·삭제 버튼 표시용 쿠키(화면 분기 전용, 보안 수단 아님). /admin 로그인 때만 심고 로그아웃 때 지운다.
- * 미리보기 링크(wony_admin_ui)와 분리해, 미리보기만 받은 사람에게는 실패할 관리 버튼이 보이지 않게 한다.
- * 실제 쓰기 권한은 서버의 서명 쿠키(wony_admin)로만 판단한다.
- */
-export const ADMIN_EDIT_COOKIE_NAME = "wony_admin_edit";
