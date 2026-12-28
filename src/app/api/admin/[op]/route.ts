@@ -63,15 +63,16 @@ export async function POST(request: Request, ctx: RouteContext<"/api/admin/[op]"
       return response;
     }
 
-    // 운영자 전용 링크 교환 - 토큰은 본문으로만 받고 기록하지 않는다. 검증·횟수 제한·잠금은 로그인과 같다.
+    // 운영자 전용 링크 교환 - 토큰은 본문으로만 받고 기록하지 않는다. 틀린 토큰은 로그인과 같은 15분 5회 실패 잠금,
+    // 횟수 제한은 같은 장소(같은 IP)에서 여러 사람이 함께 열 수 있도록 관리자 작업과 같은 기준(무작위 256비트 토큰).
     if (op === "operator-redeem") {
       assertLoginNotLocked(ip);
-      await enforceRateLimit("login", ip);
+      await enforceRateLimit("admin", ip);
       const { token } = await readJson(request, 1024);
       const redeemed = await redeemOperatorToken(token);
       if (!redeemed) {
         recordLoginFailure(ip);
-        throw new ApiError(401, "invalid-operator-link", "만료되었거나 이미 사용된 링크입니다.");
+        throw new ApiError(401, "invalid-operator-link", "만료되었거나 사용할 수 없는 링크입니다.");
       }
       clearLoginFailures(ip);
       const response = jsonResponse({ admin: true });

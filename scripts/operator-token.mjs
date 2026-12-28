@@ -4,8 +4,8 @@
  *
  *   node scripts/operator-token.mjs issue --out <파일> [--days 7] [--label 이름] [--base https://…] [--local]
  *       새 토큰을 만들고, 링크(https://…/operator#t=토큰)를 --out 파일에만 쓴다(화면·로그에는 출력하지 않음).
- *       링크는 한 번만 쓸 수 있고(처음 연 브라우저에 유효기간까지 운영자 권한), --days 뒤 만료된다.
- *   node scripts/operator-token.mjs list [--local]            발급 목록(id·이름·만료·사용·폐기, 토큰 없음)
+ *       유효기간(--days) 안에는 같은 링크를 여러 브라우저·기기에서 쓸 수 있다(연 브라우저마다 만료까지 운영자 권한).
+ *   node scripts/operator-token.mjs list [--local]            발급 목록(id·이름·만료·폐기, 토큰 없음)
  *   node scripts/operator-token.mjs revoke <id|all> [--local] 폐기 - 이미 교환한 브라우저의 권한도 즉시 사라진다.
  */
 import { execFileSync } from "node:child_process";
@@ -56,13 +56,13 @@ if (cmd === "issue") {
   const token = b64url(randomBytes(32));
   const key = `op:${b64url(createHash("sha256").update(token).digest())}`;
   const exp = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
-  writeRecord(key, { label: opt("label", "operator"), exp, used: false, revoked: false, created: Math.floor(Date.now() / 1000) });
+  writeRecord(key, { label: opt("label", "operator"), exp, revoked: false, created: Math.floor(Date.now() / 1000) });
   fs.writeFileSync(out, `${base}/operator#t=${token}\n`, { mode: 0o600 });
-  console.log(`발급: id ${idOf(key)} · 만료 ${kst(exp)} · 링크는 ${out} 에 저장(한 번만 사용 가능)`);
+  console.log(`발급: id ${idOf(key)} · 만료 ${kst(exp)} · 링크는 ${out} 에 저장(만료 전까지 여러 기기에서 사용 가능)`);
 } else if (cmd === "list") {
   for (const key of listKeys()) {
     const r = readRecord(key);
-    console.log(`${idOf(key)}  ${r.label ?? ""}  만료 ${kst(r.exp)}  ${r.used ? "사용됨" : "미사용"}  ${r.revoked ? "폐기됨" : ""}`);
+    console.log(`${idOf(key)}  ${r.label ?? ""}  만료 ${kst(r.exp)}  ${r.revoked ? "폐기됨" : "유효"}`);
   }
 } else if (cmd === "revoke") {
   const target = args[1];

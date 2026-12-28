@@ -63,18 +63,17 @@ export async function isAdminRequest(request: Request): Promise<boolean> {
 /*
  * 운영자 전용 링크 - /operator#t=토큰. 토큰은 주소의 # 뒤에 있어 서버·Cloudflare 요청 기록에 남지 않고,
  * 페이지가 POST 본문으로 /api/admin/operator-redeem 에 보낸다. 토큰 원문은 어디에도 저장하지 않고
- * Workers KV(OPERATOR_TOKENS)에 SHA-256 해시 → {label, exp, used, revoked}만 둔다(scripts/operator-token.mjs로 발급·폐기).
- * - 유효기간: exp(초)가 지나면 거부. 재사용 방지: 처음 교환할 때 used=true로 바꿔 같은 링크는 다시 못 쓴다.
+ * Workers KV(OPERATOR_TOKENS)에 SHA-256 해시 → {label, exp, revoked}만 둔다(scripts/operator-token.mjs로 발급·폐기).
+ * - 유효기간: exp(초)가 지나면 거부. 유효기간 안에는 같은 링크를 여러 브라우저·기기에서, 쿠키를 지운 뒤에도 다시 쓸 수 있다.
  * - 교환에 성공한 브라우저에는 토큰 유효기간까지 운영자 서명 쿠키(wony_operator, HttpOnly·Strict)를 준다.
  *   관리자 API는 매번 KV에서 폐기 여부를 다시 보므로, 폐기하면 그 즉시 권한이 사라진다.
  */
 export const OPERATOR_COOKIE_NAME = "wony_operator";
 const OPERATOR_CONTEXT = "wony-operator-session:v1";
 
-type OperatorRecord = { label?: string; exp: number; used?: boolean; revoked?: boolean; usedAt?: number };
+type OperatorRecord = { label?: string; exp: number; revoked?: boolean };
 type OperatorStore = {
   get(key: string): Promise<string | null>;
-  put(key: string, value: string, options?: { expiration?: number }): Promise<void>;
 };
 
 async function operatorStore(): Promise<OperatorStore | null> {
@@ -96,7 +95,7 @@ async function readOperatorRecord(store: OperatorStore, hash: string): Promise<O
   }
 }
 
-/** 토큰을 한 번만 교환한다. 성공하면 해시와 만료 시각(초)을, 없거나·만료·폐기·이미 사용이면 null. */
+/** 토큰을 확인한다. 성공하면 해시와 만료 시각(초)을, 없거나·만료·폐기면 null. 토큰을 소진시키지 않는다. */
 export async function redeemOperatorToken(token: unknown): Promise<{ hash: string; exp: number } | null> {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
   const store = await operatorStore();
@@ -104,8 +103,7 @@ export async function redeemOperatorToken(token: unknown): Promise<{ hash: strin
   const hash = await sha256(token);
   const rec = await readOperatorRecord(store, hash);
   const now = Math.floor(Date.now() / 1000);
-  if (!rec || rec.revoked || rec.used || rec.exp <= now) return null;
-  await store.put(`op:${hash}`, JSON.stringify({ ...rec, used: true, usedAt: now }), { expiration: rec.exp + 86400 });
+  if (!rec || rec.revoked || rec.exp <= now) return null;
   return { hash, exp: rec.exp };
 }
 
