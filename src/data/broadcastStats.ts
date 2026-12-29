@@ -1,13 +1,13 @@
 import type { BroadcastMonthStat, BroadcastStats2026 } from "@/lib/types";
 
 /**
- * 2026년 방송 결산(1월 1일 ~ 12월 28일 시작 방송). STATISTICS 페이지의 숫자는 전부 이 파일에서 나온다.
+ * 2026년 방송 결산(1월 1일 ~ 12월 29일 시작 방송). STATISTICS 페이지의 숫자는 전부 이 파일에서 나온다.
  *
  * - 1~11월 방송 횟수·방송 시간·최장·최단: 결산표 기준(확정값 - 바꾸지 않는다)
- * - 12월: 결산표가 없어 SOOP 다시보기 목록 기준(12/29 확인, 12/1~28 시작 방송). 방송 = 다시보기 묶음(broad_no) 수,
+ * - 12월: 결산표가 없어 SOOP 다시보기 목록 기준(12/30 확인, 12/1~29 시작 방송). 방송 = 다시보기 묶음(broad_no) 수,
  *   방송 시간 = 공개된 다시보기 재생시간 합계. 결산표와 기준이 달라 실제보다 적을 수 있다(같은 방식으로 11월을 세면
  *   결산표보다 2회·10시간 51분 적음, 12/24·25·26·28은 일부 다시보기 파트가 공개되지 않음). 12월 결산표가 생기면
- *   아래 12월 한 줄만 그 값으로 바꾸고 DECEMBER_BASIS를 "summary"로 바꾼다. 12/29 시작 방송은 종료 후 더한다.
+ *   아래 12월 한 줄만 그 값으로 바꾸고 DECEMBER_BASIS를 "summary"로 바꾼다. 12/29 방송(18:15:50 시작~12/30 아침 종료)은 공개된 다시보기 1편(11:46:54, 파일 시작 약 18:25)만 더했다.
  * - 콘텐츠·게임 순위: 1~11월 SOOP 다시보기 목록 기준(12월은 게임별 실제 진행 구간을 확인할 수 있는 자료가 없어 더하지 않음)
  * - 다시보기 편수, 콘텐츠·게임 순위: SOOP 다시보기 목록 기준(클립·업로드 영상 제외)
  *   https://www.sooplive.com/station/whiteone325/vod/review?page=1
@@ -35,14 +35,14 @@ const MONTHLY: BroadcastMonthStat[] = [
   { month: 9, broadcasts: 28, durationSeconds: hms("248:09:56"), vods: 31 },
   { month: 10, broadcasts: 30, durationSeconds: hms("305:40:33"), vods: 38 },
   { month: 11, broadcasts: 27, durationSeconds: hms("262:54:03"), vods: 27 },
-  // 12월 1~28일 시작 방송 - SOOP 다시보기 기준(위 설명 참고). 최장 22:27:06(12/27)·최단 3:34:54(12/10)는 연간 최장·최단을 바꾸지 않는다.
-  { month: 12, broadcasts: 25, durationSeconds: hms("306:43:09"), vods: 30 },
+  // 12월 1~29일 시작 방송 - SOOP 다시보기 기준(위 설명 참고). 최장 22:27:06(12/27)·최단 3:34:54(12/10)는 연간 최장·최단을 바꾸지 않는다.
+  { month: 12, broadcasts: 26, durationSeconds: hms("318:30:03"), vods: 31 },
 ];
 
 /** 12월 수치의 집계 기준 - "replay": SOOP 다시보기 기준(결산표 아님), "summary": 결산표 기준. */
 export const DECEMBER_BASIS: "replay" | "summary" = "replay";
 /** 최종 집계 기준일(이 날짜에 시작한 방송까지). */
-export const STATS_CUTOFF_LABEL = "2026년 12월 28일";
+export const STATS_CUTOFF_LABEL = "2026년 12월 29일";
 /** 콘텐츠·게임 순위의 집계 기간. */
 export const RANKING_PERIOD_LABEL = "2026년 1~11월";
 
@@ -52,7 +52,7 @@ const pickMax = (key: "durationSeconds" | "vods") =>
   MONTHLY.reduce((best, m) => (m[key] > best[key] ? m : best), MONTHLY[0]);
 
 export const BROADCAST_STATS_2026: BroadcastStats2026 = {
-  periodLabel: "2026년 1월 1일 ~ 12월 28일",
+  periodLabel: "2026년 1월 1일 ~ 12월 29일",
   monthly: MONTHLY,
 
   vodCount: MONTHLY.reduce((sum, m) => sum + m.vods, 0),
