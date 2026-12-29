@@ -209,7 +209,9 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
       const waiting = onPrefetchDoneRef.current;
       // 재생 단계에 이미 들어가 원래 주소로 재생을 시작했다면 연결하지 않는다(기다리는 중이면 연결한다).
       if (!waiting && (stageRef.current === "playing" || stageRef.current === "finished")) return;
-      const url = URL.createObjectURL(new Blob(chunks, { type: response.headers.get("content-type") || "video/mp4" }));
+      const blob = new Blob(chunks, { type: response.headers.get("content-type") || "video/mp4" });
+      chunks.length = 0; // 조각 배열과 Blob이 잠시 이중으로 메모리를 차지하지 않게 바로 비운다.
+      const url = URL.createObjectURL(blob);
       blobUrlRef.current = url;
       const video = videoRef.current;
       if (video && (!video.getAttribute("src") || waiting)) {
@@ -506,6 +508,19 @@ export default function SurpriseEndingVideo({ finalMessageRef, armed }: Surprise
       window.removeEventListener("keydown", wake);
     };
   }, [stage]);
+
+  // 끝난 뒤 오버레이가 완전히 사라지면 영상은 다시 재생되지 않으므로(hasTriggeredRef), 받아 둔 영상 데이터(약 9MB)와
+  // Blob 주소를 바로 놓아준다 - 이어서 연말 결산 영상(YouTube)이 열릴 때 모바일 메모리 여유를 남긴다.
+  useEffect(() => {
+    if (!exitDone) return;
+    const video = videoRef.current;
+    if (video) {
+      video.removeAttribute("src");
+      video.load();
+    }
+    if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+    blobUrlRef.current = null;
+  }, [exitDone]);
 
   // 오버레이는 처음부터 마운트돼 있지만(영상 미리 받기), 보이는 건 기존과 같은 구간뿐이다:
   // playing에서 1.2초 fade-in, finished에서 1.8초 fade-out 후 다시 완전히 숨긴다.

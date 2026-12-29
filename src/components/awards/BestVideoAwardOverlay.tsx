@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { VideoItem } from "@/lib/types";
 import BestVideoAwardSequence from "./BestVideoAwardSequence";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 interface BestVideoAwardOverlayProps {
   videos: VideoItem[];
@@ -34,6 +35,8 @@ export default function BestVideoAwardOverlay({
   onClose,
   onCompleted,
 }: BestVideoAwardOverlayProps) {
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(open);
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;

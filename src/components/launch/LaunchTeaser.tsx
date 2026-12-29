@@ -100,7 +100,10 @@ export default function LaunchTeaser() {
       tick();
       if (remainingMs() <= 0) startOpenPolling();
     }, 250);
-    const resyncTimer = window.setInterval(() => void checkStatus(), RESYNC_MS);
+    // 숨겨진 탭(다른 탭·최소화)에서는 다시 확인하지 않는다 - 돌아오면 아래 visibilitychange에서 곧바로 확인한다.
+    const resyncTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void checkStatus();
+    }, RESYNC_MS);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") void checkStatus();

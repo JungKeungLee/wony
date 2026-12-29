@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /**
  * 히든 페이지 마지막 [HOME으로 돌아가기]를 누르면 나오는 "2026년 연말 결산 영상"(YouTube 일부 공개 영상).
  * - YouTube 플레이어 스크립트·iframe은 이 오버레이가 열릴 때(버튼을 누른 뒤)에만 불러온다.
  * - 버튼 클릭(사용자 동작) 직후에 열리므로 소리와 함께 자동 재생을 시도하고, 브라우저가 막으면 YouTube 재생 버튼이 보인다.
- * - 영상이 끝나면 잠시(END_HOME_SECONDS초) 뒤 HOME으로 이동한다. 그 사이 [HOME으로 돌아가기]·[다시 보기](이동 취소)를 고를 수 있다.
+ * - 마지막 화면이 보일 때 플레이어 스크립트를 미리 받아 두고(preloadYouTubeApi), 영상이 준비되는 동안에는 검은 화면에
+ *   작은 별만 은은하게 빛나다가 재생이 시작되면 영상이 부드럽게 떠오른다.
+ * - 영상이 끝나면 마무리 문구와 그 아래 [HOME으로 돌아가기] 버튼만 차례로 나타난다(자동 이동 없음).
  *   재생 중에도 오른쪽 위 [건너뛰기]로 바로 HOME에 갈 수 있다(Esc도 같다).
  * - 브라우저가 소리 있는 자동 재생을 막아 PLAY_WATCHDOG_MS 안에 재생이 시작되지 않으면 [영상 재생] 버튼을 띄운다(누르면 재생).
  * - 영상을 불러오지 못하면(삭제·퍼가기 금지·플레이어 로딩 시간 초과 등) 안내와 함께 HOME 버튼만 보여준다.
@@ -60,14 +63,28 @@ function loadYouTubeApi(): Promise<YTNamespace> {
   return apiPromise;
 }
 
+/** 마지막 화면이 보일 때 미리 부른다 - YouTube 연결을 열고 플레이어 스크립트만 받아 둔다(영상·iframe은 만들지 않음). */
+export function preloadYouTubeApi() {
+  if (typeof document === "undefined") return;
+  for (const href of ["https://www.youtube-nocookie.com", "https://i.ytimg.com"]) {
+    if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = href;
+    link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+  }
+  loadYouTubeApi().catch(() => {});
+}
+
 const YT_ENDED = 0;
 const YT_PLAYING = 1;
 /** 플레이어 스크립트·영상 준비가 이 시간 안에 끝나지 않으면 불러오기 실패로 본다. */
 const LOAD_TIMEOUT_MS = 15000;
 /** 준비가 끝난 뒤 이 시간 안에 재생이 시작되지 않으면 자동 재생이 막힌 것으로 보고 [영상 재생] 버튼을 띄운다. */
 const PLAY_WATCHDOG_MS = 3500;
-/** 영상이 끝난 뒤 HOME으로 이동하기까지(초). */
-const END_HOME_SECONDS = 5;
+/** 영상이 끝난 뒤 보여주는 마무리 문구. */
+const END_LINE = "이것으로 정말, 2026년의 한 해가 마무리되었습니다.";
 /** 재생 중 입력이 없으면 이 시간 뒤 오른쪽 위 버튼을 숨긴다(영상만 남게). */
 const CONTROLS_IDLE_MS = 2500;
 
@@ -77,6 +94,8 @@ interface YearEndVideoProps {
 }
 
 export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(true);
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const [ended, setEnded] = useState(false);
@@ -85,8 +104,6 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
   const [ready, setReady] = useState(false);
   const [started, setStarted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
-  /** 종료 후 HOME 이동까지 남은 초 - null이면 자동 이동하지 않는다(다시 보기를 눌렀을 때). */
-  const [countdown, setCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,10 +126,7 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
                 setStarted(true);
                 setNeedsTap(false);
               }
-              if (e.data === YT_ENDED) {
-                setEnded(true);
-                setCountdown(END_HOME_SECONDS);
-              }
+              if (e.data === YT_ENDED) setEnded(true);
             },
             onError: () => setFailed(true),
           },
@@ -141,17 +155,6 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     const id = window.setTimeout(() => setNeedsTap(true), PLAY_WATCHDOG_MS);
     return () => window.clearTimeout(id);
   }, [ready, started, failed]);
-
-  // 종료 후 HOME 이동 카운트다운
-  useEffect(() => {
-    if (countdown === null) return;
-    if (countdown <= 0) {
-      onHome();
-      return;
-    }
-    const id = window.setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
-    return () => window.clearTimeout(id);
-  }, [countdown, onHome]);
 
   // 오버레이가 열려 있는 동안 뒤 페이지가 스크롤되지 않게, Esc로 HOME.
   useEffect(() => {
@@ -190,14 +193,9 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     playerRef.current?.playVideo();
   }
 
-  function replay() {
-    setCountdown(null);
-    setEnded(false);
-    playerRef.current?.seekTo(0, true);
-    playerRef.current?.playVideo();
-  }
-
   const showEnd = ended || failed;
+  /** 재생이 시작되거나(또는 직접 눌러야 할 때) 영상을 보여준다 - 그 전에는 준비 중 별만. */
+  const revealed = started || needsTap;
 
   return (
     <motion.div
@@ -206,12 +204,24 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
       aria-label="2026년 연말 결산 영상"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.8, ease: "easeOut" }}
+      transition={{ duration: 0.6, ease: "easeOut" }}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black"
     >
-      <div className="relative aspect-video w-[min(100vw,calc(100svh*16/9))]">
+      <div
+        className={`relative aspect-video w-[min(100vw,calc(100svh*16/9))] transition-opacity duration-[900ms] ease-out ${revealed ? "opacity-100" : "opacity-0"}`}
+      >
         <div ref={hostRef} className="absolute inset-0" />
       </div>
+
+      {!revealed && !showEnd && (
+        <span
+          aria-label="영상 준비 중"
+          role="status"
+          className="absolute animate-pulse text-xl text-star/70 [text-shadow:0_0_14px_rgba(255,214,140,0.7)]"
+        >
+          ✦
+        </span>
+      )}
 
       {!showEnd && (
         <button
@@ -238,35 +248,28 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1, ease: "easeOut" }}
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 bg-[#04050b]/[0.92] px-6 text-center"
+          transition={{ duration: 1.2, ease: "easeOut" }}
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-10 bg-[#04050b] px-6 text-center"
         >
-          <span className="font-display text-xs tracking-[0.5em] text-star">THANK YOU FOR 2026</span>
-          {failed && (
-            <p className="font-serif-kr text-sm text-text-soft">영상을 불러오지 못했습니다.</p>
-          )}
-          <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <button
-              type="button"
-              autoFocus
-              onClick={onHome}
-              className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
-            >
-              [ HOME으로 돌아가기 ]
-            </button>
-            {ended && !failed && (
-              <button
-                type="button"
-                onClick={replay}
-                className="px-5 py-3 text-xs tracking-[0.2em] text-text-soft transition-colors hover:text-star"
-              >
-                다시 보기 ↺
-              </button>
-            )}
-          </div>
-          {countdown !== null && countdown > 0 && (
-            <p className="text-[11px] tracking-[0.15em] text-text-soft/70">{countdown}초 뒤 HOME으로 이동합니다</p>
-          )}
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.4, ease: "easeOut", delay: 0.6 }}
+            className="max-w-xl break-keep font-serif-kr text-base leading-relaxed text-text sm:text-xl"
+          >
+            {failed ? "영상을 불러오지 못했습니다." : END_LINE}
+          </motion.p>
+          <motion.button
+            type="button"
+            autoFocus
+            onClick={onHome}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1, ease: "easeOut", delay: failed ? 0.6 : 2.2 }}
+            className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+          >
+            [ HOME으로 돌아가기 ]
+          </motion.button>
         </motion.div>
       )}
     </motion.div>

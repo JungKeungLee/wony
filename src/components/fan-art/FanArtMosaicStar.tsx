@@ -118,6 +118,16 @@ export default function FanArtMosaicStar({ arts, ringOpen, onEnter }: FanArtMosa
 
   const reach = Math.max(vw, vh);
 
+  const dust = tiles.filter((t) => t.artIndex === null || !arts[t.artIndex]);
+  const tileStyle = (t: Tile) =>
+    ({
+      left: t.x - t.size / 2,
+      top: t.y - t.size / 2,
+      width: t.size,
+      height: t.size,
+      "--d": `${(t.depth * 0.9).toFixed(2)}s`,
+    }) as React.CSSProperties;
+
   return (
     <>
       <button
@@ -136,17 +146,10 @@ export default function FanArtMosaicStar({ arts, ringOpen, onEnter }: FanArtMosa
         <span aria-hidden className="fanart-mstar-body absolute inset-0">
           {tiles.map((t) => {
             const art = t.artIndex !== null ? arts[t.artIndex] : null;
-            const style = {
-              left: t.x - t.size / 2,
-              top: t.y - t.size / 2,
-              width: t.size,
-              height: t.size,
-              "--d": `${(t.depth * 0.9).toFixed(2)}s`,
-            } as React.CSSProperties;
-            if (!art) return <span key={t.key} className="fanart-mstar-dust absolute" style={style} />;
+            if (!art) return null;
             const thumb = getFanArtThumb(art.id);
             return (
-              <span key={t.key} className="fanart-mstar-tile absolute overflow-hidden" style={style}>
+              <span key={t.key} className="fanart-mstar-tile absolute overflow-hidden" style={tileStyle(t)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- 목록용 경량 썸네일(없는 새 작품만 원본) */}
                 <img
                   src={thumb?.src ?? getFanArtImageUrl(art.image_path)}
@@ -159,6 +162,17 @@ export default function FanArtMosaicStar({ arts, ringOpen, onEnter }: FanArtMosa
               </span>
             );
           })}
+          {/* 금빛 별가루 - 칸마다 따로 반짝이면(수십 개의 무한 애니메이션) 모바일에서 메인 스레드를 크게 쓰므로,
+              세 묶음으로 나눠 묶음 단위로 엇갈려 반짝인다(보이는 반짝임은 같고 연산은 3개). */}
+          {[0, 1, 2].map((g) => (
+            <span key={g} className={`fanart-mstar-dustgroup fanart-mstar-dustgroup-${g} absolute inset-0`}>
+              {dust
+                .filter((_, i) => i % 3 === g)
+                .map((t) => (
+                  <span key={t.key} className="fanart-mstar-dust absolute" style={tileStyle(t)} />
+                ))}
+            </span>
+          ))}
         </span>
       </button>
       <p className="fanart-mstar-hint mt-6 text-center font-serif-kr text-sm tracking-[0.2em] text-text-soft sm:text-base">

@@ -34,5 +34,10 @@ export const supabase = createClient(
   supabaseUrl || "https://placeholder.supabase.co",
   supabasePublishableKey || "placeholder-publishable-key",
   // 운영 사이트 주소가 아니면(로컬·미리보기 URL·테스트 도메인) 운영 DB로 가는 쓰기(투표·등록·업로드)는 여기서 거부한다(prodGuard.ts).
-  { global: { fetch: guardedFetch } }
+  {
+    global: { fetch: guardedFetch },
+    // 이 사이트는 Supabase 로그인(auth)을 쓰지 않는다(관리자는 서버 API·서명 쿠키). 기본값이면 브라우저에서
+    // 세션 저장소 확인·잠금, 30초 자동 갱신 타이머, 탭 전환 리스너가 데이터 페이지 첫 방문부터 계속 돈다.
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }
 );

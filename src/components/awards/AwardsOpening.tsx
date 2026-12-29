@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useHasMounted } from "@/lib/useHasMounted";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /** StarField/SurpriseOpening과 동일한 골든 앵글 의사난수 - 서버/클라이언트 렌더가 항상 같다. */
 function pseudoRandom(seed: number) {
@@ -32,6 +33,8 @@ interface AwardsOpeningProps {
  * 마운트돼 있고, 이 오프닝은 그 위에 잠깐 얹히는 오버레이일 뿐이다.
  */
 export default function AwardsOpening({ onComplete }: AwardsOpeningProps) {
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(true);
   const prefersReducedMotion = useReducedMotion();
   const [hiding, setHiding] = useState(false);
   const [mounted, setMounted] = useState(true);

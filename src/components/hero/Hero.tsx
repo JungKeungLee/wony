@@ -9,12 +9,12 @@ import MainStarIntro from "@/components/effects/MainStarIntro";
 import { useHasMounted } from "@/lib/useHasMounted";
 
 /**
- * 메인 첫 화면 효과(초). 배경과 메뉴는 즉시 보이고, 제목 묶음만 살짝 위로 올라오며
+ * 메인 첫 화면 효과(초, 12/29 약 25% 느리게: 0.8/0.4 → 1.0/0.5). 배경과 메뉴는 즉시 보이고, 제목 묶음만 살짝 위로 올라오며
  * TITLE_REVEAL_DURATION 안에 선명해진다. 그 직후 수집용 다이아가 남아 있으면 한 번 반짝인다.
  * 모션 줄이기 설정에서는 모든 효과 없이 정지 화면으로 보여준다.
  */
-const TITLE_REVEAL_DURATION = 0.8;
-const SCROLL_HINT_FADE = 0.4;
+const TITLE_REVEAL_DURATION = 1.0;
+const SCROLL_HINT_FADE = 0.5;
 
 /** 별 7조각 첫 방문 연출을 이미 본 브라우저인지 - 수집 기록(wony-surprise-stars)과는 별개다. */
 const STAR_INTRO_SEEN_KEY = "wony-star-intro-seen";
@@ -85,7 +85,7 @@ export default function Hero() {
 
       <div className="relative flex flex-col items-center gap-5">
         {/* 별은 제목 묶음(흐림 필터로 등장) 바깥에 둔다 - 안에 두면 필터 영역 전체를 다시 그리느라 첫 화면에서 한 번 크게 멈칫한다. */}
-        <CenterStar show={intro === "skip" || intro === "finished"} delay={intro === "skip" ? TITLE_REVEAL_DURATION : 0.2} reducedMotion={prefersReducedMotion} />
+        <CenterStar show={intro === "skip" || intro === "finished"} delay={intro === "skip" ? TITLE_REVEAL_DURATION : 0.35} reducedMotion={prefersReducedMotion} />
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 14, filter: "blur(8px)" }}
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -118,14 +118,10 @@ export default function Hero() {
         className="hero-reveal absolute bottom-10 flex flex-col items-center gap-2 text-text-soft"
       >
         <span className="text-[10px] tracking-[0.3em]">SCROLL TO BEGIN</span>
-        <motion.span
-          animate={prefersReducedMotion ? undefined : { y: [0, 8, 0] }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          aria-hidden
-          className="text-sm text-star"
-        >
+        {/* 위아래로 살짝 떠다니는 ✦ - CSS 애니메이션(합성 단계에서 처리)이라 매 프레임 스크립트를 돌리지 않는다. */}
+        <span aria-hidden className={`text-sm text-star ${prefersReducedMotion ? "" : "hero-hint-bob"}`}>
           ✦
-        </motion.span>
+        </span>
       </motion.div>
     </section>
   );
@@ -143,7 +139,7 @@ function CenterStar({ show, delay, reducedMotion }: { show: boolean; delay: numb
         <motion.span
           initial={reducedMotion ? false : { opacity: 0, scale: 0.5, rotate: -20 }}
           animate={{ opacity: 1, scale: [0.5, 1.12, 1], rotate: 0 }}
-          transition={{ duration: 1.2, delay, ease: [0.22, 1, 0.36, 1], times: [0, 0.55, 1] }}
+          transition={{ duration: 1.5, delay, ease: [0.22, 1, 0.36, 1], times: [0, 0.55, 1] }}
           className="absolute inset-0"
         >
           {/* 별만 그린다 - 둘레에 넓은 빛무리를 따로 두면 첫 화면을 그릴 때 한 번 크게 멈칫해서(측정), 빛은 별 안쪽 그라데이션으로만 낸다. */}

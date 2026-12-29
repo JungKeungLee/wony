@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HIDDEN_PEOPLE_SCENES } from "@/data/hiddenPeople";
 import { GALAXY_MO, GALAXY_PC, PersonFace } from "./SurprisePeople";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /**
  * 히든 페이지 "함께 빛난 우리의 별들" - 오프닝 연출 마지막 은하수(SurprisePeople)와 같은 명단·같은 자리·같은 띠 모양으로
@@ -152,6 +153,8 @@ export default function SurpriseStarMap({ onInteract }: SurpriseStarMapProps) {
 
 /** 전체 보기 - 장면(꾸한성·콘텐츠)별로 얼굴과 이름을 모아 보여준다. 이미지는 보일 때 받는다(loading="lazy"). */
 function AllPeople({ onClose }: { onClose: () => void }) {
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(true);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

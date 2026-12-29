@@ -434,8 +434,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
   // pathname이 일반 페이지 <-> /surprise 경계를 넘을 때만 트랙을 서서히 교차시킨다.
   // 같은 트랙 안에서의 페이지 이동(예: HOME -> TIMELINE)은 재생을 전혀 건드리지 않는다.
+  // 효과는 pathname이 아니라 "트랙"이 바뀔 때만 다시 돈다 - pathname에 걸어 두면 교차 도중(1.3초) 같은
+  // 트랙의 다른 메뉴로 이동할 때 정리 함수가 진행 중인 페이드를 취소해, 두 곡이 어중간한 음량으로 함께
+  // 재생되거나 새 곡이 멈춘 채 남는 문제가 있었다(12/29 수정).
+  const routeTrack = trackForPathname(pathname);
   useEffect(() => {
-    const nextTrack = trackForPathname(pathname);
+    const nextTrack = routeTrack;
     const prevTrack = activeTrackRef.current;
     if (nextTrack === prevTrack) return;
     // contribute 모드에서는 트랙 전환(페이드) 자체를 하지 않는다 - BGM을 전혀 재생하지
@@ -548,7 +552,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         crossfadeFrameRef.current = null;
       }
     };
-  }, [pathname, getAudio, isContributeMode]);
+  }, [routeTrack, getAudio, isContributeMode]);
 
   const value = useMemo(
     () => ({

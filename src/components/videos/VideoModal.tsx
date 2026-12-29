@@ -22,6 +22,7 @@ import { usePauseMusicWhile } from "@/context/MusicContext";
 import { shouldUseSoopPopup, soopClosePopup, soopFocusPopup, type SoopPopupState } from "./SoopPopupPlayer";
 import { useSiteMode } from "@/context/SiteModeContext";
 import { SITE_EDIT_DELETE_ENABLED } from "@/lib/useIsAdmin";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 interface VideoModalProps {
   videos: VideoItem[];
@@ -116,6 +117,8 @@ export default function VideoModal({ videos, index, origin = null, onClose, onNa
   const [deleteError, setDeleteError] = useState("");
   const [editingVideo, setEditingVideo] = useState<VideoItem | null>(null);
   const [closing, setClosing] = useState<{ target: DOMRect | null } | null>(null);
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(open && !closing);
   const [direction, setDirection] = useState(1);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   const [fsMode, setFsMode] = useState<FsMode>("none");

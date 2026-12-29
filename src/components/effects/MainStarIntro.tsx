@@ -5,28 +5,33 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ALL_STAR_IDS, type StarId } from "@/context/StarCollectionContext";
 import { GoldStar, GoldStarPiece, STAR_CRACK_PATHS, STAR_PIECE_CENTERS, StarShard } from "./starShapes";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
-/** 검은 화면 멘트. hold는 문구가 다 나타나 읽을 수 있게 된 순간부터 머무는 시간(초) - 합계 7초. */
+/** 검은 화면 멘트. hold는 문구가 다 나타나 읽을 수 있게 된 순간부터 머무는 시간(초) - 합계 9.1초.
+ * (12/29: 두 줄 문구가 끝까지 읽힌 뒤 넘어가도록 전체 연출을 약 25% 늦춤 - 기존 합계 7초) */
 export const INTRO_CAPTIONS: { lines: string[]; hold: number }[] = [
-  { lines: ["2026년 워니와 함께한 시간을 돌아봅니다."], hold: 1 },
-  { lines: ["웃음이 터져 한참을 웃던 날도,", "손에 땀을 쥐고 함께 응원하던 밤도 있었어요."], hold: 2 },
-  { lines: ["별일 없이 이야기를 나누던 날까지,", "돌아보니 다시 보고 싶은 순간들이 참 많았습니다."], hold: 2 },
+  { lines: ["2026년 워니와 함께한 시간을 돌아봅니다."], hold: 1.3 },
+  { lines: ["웃음이 터져 한참을 웃던 날도,", "손에 땀을 쥐고 함께 응원하던 밤도 있었어요."], hold: 2.5 },
+  { lines: ["별일 없이 이야기를 나누던 날까지,", "돌아보니 다시 보고 싶은 순간들이 참 많았습니다."], hold: 2.5 },
   {
     lines: ["워니와 함께한 기억이 일곱 조각으로 흩어졌습니다.", "2026년을 되돌아보며 7개의 조각을 찾으러 떠나세요."],
-    hold: 2,
+    hold: 2.8,
   },
 ];
 
-/** 연출 타이밍(초). */
-const START_PAUSE = 0.4;
-const CAPTION_IN = 0.6;
-const CAPTION_OUT = 0.4;
-const STAR_APPEAR = 0.6;
-const SHAKE = 2.0;
-const OVERLAY_FADE = 0.7;
-const FLY = 1.4;
-const FLY_STAGGER = 0.05;
-const ARRIVE_SPARK = 0.5;
+/** 연출 타이밍(초) - 기존(0.4/0.6/0.4/0.6/2.0/0.7/1.4/0.05/0.5) 대비 약 25% 느리게. 전체 약 16.2초 → 20.6초. */
+const START_PAUSE = 0.5;
+const CAPTION_IN = 0.75;
+const CAPTION_OUT = 0.5;
+const STAR_APPEAR = 0.75;
+const SHAKE = 2.5;
+const OVERLAY_FADE = 0.9;
+const FLY = 1.75;
+const FLY_STAGGER = 0.06;
+const ARRIVE_SPARK = 0.6;
+/** 균열이 하나씩 번지는 간격·길이. */
+const CRACK_STAGGER = 0.27;
+const CRACK_DRAW = 0.6;
 
 /** 문구 i가 화면에 들어오기 시작하는 시각. 앞 문구가 사라진(CAPTION_OUT) 뒤에 나타난다. */
 function captionTimeline() {
@@ -121,14 +126,16 @@ interface MainStarIntroProps {
 }
 
 /**
- * 메인 첫 방문에 한 번만 재생되는 연출(약 15초).
- * 검은 화면 멘트 4개(합계 7초) -> 큰 금빛 별 등장 -> 2초간 점점 크게 흔들리며 금빛 균열이 번짐
+ * 메인 첫 방문에 한 번만 재생되는 연출(약 20초).
+ * 검은 화면 멘트 4개(읽는 시간 합계 9.1초) -> 큰 금빛 별 등장 -> 2.5초간 점점 크게 흔들리며 금빛 균열이 번짐
  * -> 균열을 따라 정확히 7조각으로 갈라지고, 그 순간 검은 화면이 걷히며 메인과 메뉴가 드러남
  * -> 조각이 각 수집 위치에 대응하는 메뉴(홈은 다이아)로 날아가 닿는 곳마다 한 번 반짝.
  * 검은 화면이 뜨는 순간부터 '건너뛰기'로 바로 메인을 볼 수 있다. 별 수집 상태는 바꾸지 않는다.
  */
 export default function MainStarIntro({ onDone }: MainStarIntroProps) {
   const [phase, setPhase] = useState<Phase>("captions");
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(phase !== "split");
   const [caption, setCaption] = useState<number | null>(null);
   const [size] = useState(starSize);
   const [targets, setTargets] = useState<Point[] | null>(null);
@@ -178,7 +185,7 @@ export default function MainStarIntro({ onDone }: MainStarIntroProps) {
           }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 6, delay: 0.6, ease: "easeIn" }}
+          transition={{ duration: 8, delay: 0.75, ease: "easeIn" }}
         />
         <div aria-live="polite" className="absolute inset-0 flex items-center justify-center px-6 text-center">
           <AnimatePresence mode="wait">
@@ -235,7 +242,7 @@ export default function MainStarIntro({ onDone }: MainStarIntroProps) {
                   style={{ filter: "drop-shadow(0 0 1.5px rgba(255,214,120,1))" }}
                   initial={{ pathLength: 0, opacity: 0 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ delay: STAR_APPEAR + 0.2 + i * 0.22, duration: 0.5, ease: "easeOut" }}
+                  transition={{ delay: STAR_APPEAR + 0.25 + i * CRACK_STAGGER, duration: CRACK_DRAW, ease: "easeOut" }}
                 />
               ))}
             </svg>

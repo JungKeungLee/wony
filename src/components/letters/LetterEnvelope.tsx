@@ -125,11 +125,10 @@ export default function LetterEnvelope({ phase, reducedMotion, mouthRef, onOpen 
               <span aria-hidden className="pointer-events-none absolute -inset-[45%] -z-10 rounded-full bg-[radial-gradient(circle,rgba(255,190,170,0.28)_0%,rgba(255,200,160,0.10)_40%,transparent_68%)]" />
               <SealFace />
               {!reducedMotion && (
-                <motion.span
+                // 봉인 둘레로 번지는 고리 - CSS 애니메이션(합성 단계 처리, 매 프레임 스크립트 없음).
+                <span
                   aria-hidden
-                  animate={{ opacity: [0.4, 0, 0.4], scale: [1, 1.28, 1] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                  className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0b0a8]/55"
+                  className="seal-ring-pulse pointer-events-none absolute inset-0 rounded-full border-2 border-[#f0b0a8]/55"
                 />
               )}
             </motion.button>

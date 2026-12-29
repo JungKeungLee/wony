@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useMusic } from "@/context/MusicContext";
 import { YEAR_END_VIDEO_PATH } from "@/lib/apiPaths";
-import YearEndVideo from "./YearEndVideo";
+import YearEndVideo, { preloadYouTubeApi } from "./YearEndVideo";
 
 /** 엔딩 구간에서만 살짝 낮추는 정도. 사용자의 저장된 volume 값 자체는 건드리지 않는다. */
 const DUCK_FACTOR = 0.6;
@@ -23,21 +23,38 @@ export default function SurpriseFinal({ sectionRef, titleRef }: SurpriseFinalPro
   const isInView = useInView(sectionRef, { margin: "-20% 0px" });
   const { duckVolume, restoreVolume, fadeOutAndStop } = useMusic();
   const router = useRouter();
-  /** 연말 결산 영상 ID - [HOME으로 돌아가기]를 누른 뒤에만 묻는다(그 전에는 영상 관련 리소스를 받지 않는다). */
+  /** 연말 결산 영상 ID - 버튼을 누르면 이 ID로 영상 오버레이를 연다. */
   const [videoId, setVideoId] = useState<string | null>(null);
   const busyRef = useRef(false);
+  /** 마지막 화면이 보이면 미리 한 번만 묻는다(누른 뒤 기다리는 시간을 없앤다). 실패하면 누를 때 다시 묻는다. */
+  const idPromiseRef = useRef<Promise<string | null> | null>(null);
   const goHome = useCallback(() => router.push("/"), [router]);
+
+  const fetchVideoId = useCallback(() => {
+    if (!idPromiseRef.current) {
+      idPromiseRef.current = fetch(YEAR_END_VIDEO_PATH, { cache: "no-store" })
+        .then(async (res) => (res.ok ? ((await res.json()) as { id: string | null }).id : null))
+        .catch(() => null)
+        .then((id) => {
+          if (!id) idPromiseRef.current = null;
+          return id;
+        });
+    }
+    return idPromiseRef.current;
+  }, []);
+
+  // 마지막 화면에 들어오면 영상 ID와 YouTube 플레이어 스크립트를 미리 준비한다(영상·iframe은 누른 뒤에만).
+  useEffect(() => {
+    if (!isInView) return;
+    void fetchVideoId().then((id) => {
+      if (id) preloadYouTubeApi();
+    });
+  }, [isInView, fetchVideoId]);
 
   async function handleHome() {
     if (busyRef.current) return;
     busyRef.current = true;
-    let id: string | null = null;
-    try {
-      const res = await fetch(YEAR_END_VIDEO_PATH, { cache: "no-store" });
-      if (res.ok) id = ((await res.json()) as { id: string | null }).id;
-    } catch {
-      id = null;
-    }
+    const id = await fetchVideoId();
     busyRef.current = false;
     // 영상이 아직 없거나 불러오지 못하면 기존처럼 바로 HOME으로.
     if (!id) return goHome();

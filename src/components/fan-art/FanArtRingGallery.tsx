@@ -6,6 +6,7 @@ import { getFanArtImageUrl, getFanArtThumb } from "@/lib/fanArt";
 import { isLowPowerDevice } from "@/lib/lowPower";
 import { useBodyScrollLock, useEscapeKey } from "@/lib/useModalBehavior";
 import type { FanArt } from "@/lib/types";
+import { useStarFieldCover } from "@/components/effects/StarField";
 
 /**
  * 별빛 전시관 - 팬아트가 하나씩 생겨나며 둥근 전시관(링)에 걸리고, 링이 천천히 돌아간다.
@@ -35,7 +36,13 @@ const MAX_SLOTS = 14;
 const WINDOW = 7;
 const AUTO_ITEMS_PER_S = 0.16;
 const IDLE_RESUME_MS = 3500;
-const INTRO_DELAY_S = 0.25;
+/**
+ * 처음 열 때의 서막(CSS 합성 애니메이션만): 별빛이 가운데로 모이고(0~1.1초) → 중앙 별이 빛나고(0.85~) →
+ * 금빛 파동이 퍼지는(1.35~) 사이 첫 작품이 떠오른다. 이 동안에는 링 위치를 멈춰 두어, 작품이 나타날 때
+ * 원래의 살짝 도는 등장이 그대로 보이게 한다.
+ */
+const PRELUDE_S = 1.45;
+const INTRO_DELAY_S = PRELUDE_S + 0.2;
 const INTRO_STAGGER_S = 0.3;
 const INTRO_ITEM_S = 1.2;
 const RATIO_MIN = 0.62;
@@ -68,6 +75,8 @@ export default function FanArtRingGallery({ arts, open, startIndex, playIntro, o
 }
 
 function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRingGalleryProps, "open">) {
+  // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다(보이지 않는 매 프레임 그리기 제거).
+  useStarFieldCover(true);
   const n = arts.length;
   const slots = Math.min(n, MAX_SLOTS);
   const step = 360 / slots;
@@ -106,7 +115,7 @@ function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRin
   useEffect(() => {
     const now = performance.now();
     // 처음 여는 연출이 끝날 때까지는 자동 회전을 잠시 미룬다
-    lastInteractRef.current = playIntro ? now + 3500 : now;
+    lastInteractRef.current = playIntro ? now + 3500 + PRELUDE_S * 1000 : now;
     if (playIntro && !reducedMotion) introStartRef.current = now;
     // 마운트 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,12 +154,15 @@ function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRin
       last = now;
       const idle = now - lastInteractRef.current > IDLE_RESUME_MS;
       if (autoRef.current && idle && !draggingRef.current) targetRef.current += AUTO_ITEMS_PER_S * dt;
-      const follow = reducedMotion ? 1 : 1 - Math.pow(0.0015, dt);
+      const introT = (now - introStartRef.current) / 1000;
+      // 서막 동안에는 링을 멈춰 둔다(작품이 떠오를 때 도는 등장이 보이게).
+      const follow = reducedMotion ? 1 : introT < PRELUDE_S ? 0 : 1 - Math.pow(0.0015, dt);
       posRef.current += (targetRef.current - posRef.current) * follow;
       const pos = posRef.current;
 
       const nearest = Math.round(pos);
-      if (nearest !== frontRef.current) {
+      // 서막 동안에는 번호·제목을 시작 작품 그대로 둔다(멈춰 둔 위치의 번호가 잠깐 보이지 않게).
+      if (introT >= PRELUDE_S && nearest !== frontRef.current) {
         frontRef.current = nearest;
         setFront(nearest);
       }
@@ -162,7 +174,6 @@ function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRin
         ringEl.current.style.transform = `translateZ(${-radius}px) rotateX(${t.y * -4}deg) rotateY(${t.x * 7}deg)`;
       }
 
-      const introT = (now - introStartRef.current) / 1000;
       itemEls.current.forEach((el, v) => {
         let delta = v - pos;
         if (!virtualized) delta = mod(delta + n / 2, n) - n / 2;
@@ -261,6 +272,7 @@ function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRin
         }}
       />
       <RingStars />
+      {playIntro && !reducedMotion && <RingPrelude count={lowPower ? 10 : 18} />}
 
       <div className="relative z-10 flex h-full flex-col items-center">
         <div className="mt-6 flex flex-col items-center gap-1.5 text-center sm:mt-10">
@@ -384,6 +396,45 @@ function Ring({ arts, startIndex, playIntro, onClose, onSelect }: Omit<FanArtRin
       >
         ✕
       </button>
+    </div>
+  );
+}
+
+/** 서막: 화면 곳곳의 별빛이 가운데로 모이고, 중앙 별이 빛난 뒤 금빛 파동이 한 번 퍼진다(한 번 재생 후 투명). */
+function RingPrelude({ count }: { count: number }) {
+  const sparks = Array.from({ length: count }, (_, i) => {
+    const r = (k: number) => {
+      const v = Math.sin((i + 1) * 91.17 + k * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const a = (i / count) * Math.PI * 2 + r(1) * 0.5;
+    const d = 38 + r(2) * 18; // 화면 짧은 변 기준 %
+    return { dx: Math.cos(a) * d, dy: Math.sin(a) * d, delay: r(3) * 0.3, size: r(4) < 0.3 ? 3 : 2 };
+  });
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-[46%] z-[5] h-0 w-0">
+      {sparks.map((p, i) => (
+        <span
+          key={i}
+          className="fa-prelude-spark absolute rounded-full bg-[#ffe7ae]"
+          style={
+            {
+              width: p.size,
+              height: p.size,
+              left: -p.size / 2,
+              top: -p.size / 2,
+              "--dx": `${p.dx}vmin`,
+              "--dy": `${p.dy}vmin`,
+              animationDelay: `${p.delay}s`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+      <span className="fa-prelude-glow absolute -left-[22vmin] -top-[22vmin] h-[44vmin] w-[44vmin] rounded-full bg-[radial-gradient(closest-side,rgba(255,236,190,0.55),rgba(255,214,140,0.18)_45%,transparent)]" />
+      <span className="fa-prelude-star absolute -left-6 -top-6 flex h-12 w-12 items-center justify-center text-[40px] leading-none text-[#fff3cf] [text-shadow:0_0_18px_rgba(255,220,150,0.95),0_0_42px_rgba(255,200,120,0.6)]">
+        ✦
+      </span>
+      <span className="fa-prelude-wave absolute -left-[30vmin] -top-[30vmin] h-[60vmin] w-[60vmin] rounded-full border border-[#ffd98c]/70 shadow-[0_0_24px_rgba(255,214,140,0.45),inset_0_0_24px_rgba(255,214,140,0.25)]" />
     </div>
   );
 }

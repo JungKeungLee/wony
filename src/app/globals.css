@@ -311,10 +311,14 @@ html[data-stage][data-cursor-idle] {
   animation: fanart-mstar-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
 }
 .fanart-mstar.is-formed .fanart-mstar-dust {
-  animation:
-    fanart-mstar-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both,
-    fanart-mstar-dust 4.2s ease-in-out calc(var(--d) + 0.9s) infinite;
+  animation: fanart-mstar-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
 }
+/* 별가루 반짝임은 세 묶음 단위로(칸마다 따로 돌리면 모바일 메인 스레드 부하가 큼) - 다 켜진 뒤 엇갈려 시작 */
+.fanart-mstar.is-formed .fanart-mstar-dustgroup {
+  animation: fanart-mstar-dust 4.2s ease-in-out 1.8s infinite;
+}
+.fanart-mstar.is-formed .fanart-mstar-dustgroup-1 { animation-delay: 3.2s; }
+.fanart-mstar.is-formed .fanart-mstar-dustgroup-2 { animation-delay: 4.6s; }
 .fanart-mstar-body {
   animation: fanart-mstar-float 7s ease-in-out infinite;
   transition: filter 0.5s ease;
@@ -564,3 +568,45 @@ html[data-stage][data-cursor-idle] {
 @media (prefers-reduced-motion: reduce) {
   .sm-star { animation: none; opacity: 0.85; }
 }
+
+/* 메인 "SCROLL TO BEGIN" ✦ - 1.8초 주기로 0 → 8px → 0 (framer y 반복과 같은 값·곡선, 스크립트 대신 합성 단계에서 처리). */
+@keyframes hero-hint-bob {
+  0%, 100% { transform: translateY(0); animation-timing-function: ease-in-out; }
+  50% { transform: translateY(8px); animation-timing-function: ease-in-out; }
+}
+.hero-hint-bob { display: inline-block; animation: hero-hint-bob 1.8s infinite; }
+
+/* 편지 봉인 둘레 고리 - 2.2초 주기로 투명도 0.4 → 0 → 0.4, 크기 1 → 1.28 → 1 (기존 framer 반복과 같은 값·곡선). */
+@keyframes seal-ring-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(1); animation-timing-function: ease-in-out; }
+  50% { opacity: 0; transform: scale(1.28); animation-timing-function: ease-in-out; }
+}
+.seal-ring-pulse { animation: seal-ring-pulse 2.2s infinite; }
+
+/* 별빛 전시관 서막(FanArtRingGallery RingPrelude) - transform/opacity만, 한 번 재생 */
+@keyframes fa-prelude-spark {
+  0% { transform: translate(var(--dx), var(--dy)) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { transform: translate(0, 0) scale(1.2); opacity: 0; }
+}
+.fa-prelude-spark { opacity: 0; animation: fa-prelude-spark 1.1s cubic-bezier(0.55, 0, 0.35, 1) both; box-shadow: 0 0 6px 1px rgba(255, 220, 150, 0.8); }
+@keyframes fa-prelude-star {
+  0% { transform: scale(0.2) rotate(-30deg); opacity: 0; }
+  40% { transform: scale(1.15) rotate(0deg); opacity: 1; }
+  65% { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.6) rotate(10deg); opacity: 0; }
+}
+.fa-prelude-star { opacity: 0; animation: fa-prelude-star 1.5s ease-out 0.85s both; }
+@keyframes fa-prelude-glow {
+  0% { transform: scale(0.3); opacity: 0; }
+  45% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+.fa-prelude-glow { opacity: 0; animation: fa-prelude-glow 1.7s ease-out 0.9s both; }
+@keyframes fa-prelude-wave {
+  0% { transform: scale(0.05); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.fa-prelude-wave { opacity: 0; animation: fa-prelude-wave 1.4s cubic-bezier(0.2, 0.6, 0.3, 1) 1.35s both; }
