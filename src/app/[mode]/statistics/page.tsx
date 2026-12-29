@@ -11,6 +11,7 @@ import BroadcastRecordsSection from "@/components/statistics/BroadcastRecordsSec
 import ChapterNote from "@/components/narrative/ChapterNote";
 import NextChapter from "@/components/narrative/NextChapter";
 import { STATISTICS_DATA } from "@/data/statistics";
+import { DECEMBER_BASIS, RANKING_PERIOD_LABEL, STATS_CUTOFF_LABEL } from "@/data/broadcastStats";
 
 export const metadata: Metadata = {
   title: "Statistics | WONY",
@@ -60,6 +61,7 @@ export default function StatisticsPage() {
               <TopList title="TOP 3 GAME" items={topGames} delay={0.1} />
             </div>
           </div>
+          <p className="mt-10 text-center text-[11px] tracking-[0.05em] text-text-soft/60 sm:text-xs">{RANKING_PERIOD_LABEL} 기준</p>
         </section>
 
         <section className="mx-auto max-w-4xl px-6 pb-16">
@@ -71,7 +73,9 @@ export default function StatisticsPage() {
 
         {/* 집계 기준과 출처 - 숫자가 어디서 왔는지 밝히는 작은 안내 문구. */}
         <p className="mx-auto max-w-2xl break-keep px-6 pb-16 text-center text-[11px] leading-relaxed text-text-soft/60 sm:text-xs">
-          2026년 1~11월 기준 · 방송 기록은 결산표, 다시보기 및 콘텐츠·게임 순위는{" "}
+          {STATS_CUTOFF_LABEL} 시작 방송까지 · 1~11월 방송 기록은 결산표
+          {DECEMBER_BASIS === "replay" ? ", 12월은 SOOP 다시보기 기준(결산표와 집계 기준이 달라 실제보다 적을 수 있음)" : ""} · 다시보기 및{" "}
+          {RANKING_PERIOD_LABEL.replace("2026년 ", "")} 콘텐츠·게임 순위는{" "}
           <a
             href="https://www.sooplive.com/station/whiteone325/vod/review?page=1"
             target="_blank"

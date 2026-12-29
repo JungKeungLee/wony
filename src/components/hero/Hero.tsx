@@ -8,6 +8,13 @@ import HiddenStar from "@/components/effects/HiddenStar";
 import MainStarIntro from "@/components/effects/MainStarIntro";
 import IntroVideo, { fetchIntroVideoId, type IntroVideoResult } from "@/components/hero/IntroVideo";
 import { useHasMounted } from "@/lib/useHasMounted";
+import {
+  INTRO_VIDEO_SEEN_KEY,
+  STAR_INTRO_SEEN_KEY,
+  clearIntroPending,
+  clearLaunchReveal,
+  peekLaunchReveal,
+} from "@/lib/introEntry";
 
 /**
  * 메인 첫 화면 효과(초, 12/29 약 25% 느리게: 0.8/0.4 → 1.0/0.5). 배경과 메뉴는 즉시 보이고, 제목 묶음만 살짝 위로 올라오며
@@ -17,9 +24,7 @@ import { useHasMounted } from "@/lib/useHasMounted";
 const TITLE_REVEAL_DURATION = 1.0;
 const SCROLL_HINT_FADE = 0.5;
 
-/** 별 7조각 첫 방문 연출을 이미 본 브라우저인지 - 수집 기록(wony-surprise-stars)과는 별개다. */
-const STAR_INTRO_SEEN_KEY = "wony-star-intro-seen";
-
+/** 별 7조각 첫 방문 연출(STAR_INTRO_SEEN_KEY)을 이미 본 브라우저인지 - 수집 기록(wony-surprise-stars)과는 별개다. */
 function readIntroSeen(): boolean {
   try {
     return window.localStorage.getItem(STAR_INTRO_SEEN_KEY) === "true";
@@ -36,9 +41,7 @@ function writeIntroSeen() {
   }
 }
 
-/** 첫 진입 인트로 영상(시상식 → 수상 → 귀가 → 휴대폰 → 하이라이트)을 이미 본 브라우저인지 - 별 인트로 기록과 별개다. */
-const INTRO_VIDEO_SEEN_KEY = "wony-intro-video-seen";
-
+/** 첫 진입 인트로 영상(INTRO_VIDEO_SEEN_KEY, 시상식 → 수상 → 귀가 → 휴대폰 → 하이라이트)을 이미 본 브라우저인지 - 별 인트로 기록과 별개다. */
 function readVideoSeen(): boolean {
   try {
     return window.localStorage.getItem(INTRO_VIDEO_SEEN_KEY) === "true";
@@ -67,8 +70,11 @@ export default function Hero() {
   // 첫 방문 여부는 localStorage에서만 알 수 있으므로 마운트 직후 한 번만 정한다(렌더 중 조정 패턴).
   // 순서: 인트로 영상(처음 한 번) → 별 인트로(MainStarIntro) → 메인. 모션 줄이기에서는 별 인트로 없이 메인을 바로 보여준다.
   const [video, setVideo] = useState<VideoState>("unknown");
+  // 공개 예고 화면의 정각 연출을 거쳐 왔으면 별빛 전환을 다시 하지 않고 바로 영상을 시작한다.
+  const [fromLaunch, setFromLaunch] = useState(false);
   if (hasMounted && video === "unknown") {
     setVideo(readVideoSeen() ? "none" : "first");
+    setFromLaunch(peekLaunchReveal());
   }
   const [intro, setIntro] = useState<IntroState>("unknown");
   if (hasMounted && video === "none" && intro === "unknown") {
@@ -96,6 +102,14 @@ export default function Hero() {
     setIntro(prefersReducedMotion ? "skip" : "play");
   }
 
+  // 첫 방문 덮개(그리기 전 스크립트가 씌움)는 인트로 화면이 뜬 직후, 또는 띄울 필요가 없다고 정한 직후 걷는다.
+  // 같은 커밋에서 인트로 화면이 먼저 그려지므로 그 사이 메인이 비치지 않는다.
+  useEffect(() => {
+    if (video === "unknown" || (video === "none" && intro === "unknown")) return;
+    clearIntroPending();
+    clearLaunchReveal();
+  }, [video, intro]);
+
   // 재생을 시작하는 순간 기록해, 연출 도중 새로고침해도 다시 재생되지 않게 한다.
   useEffect(() => {
     if (intro === "play" || (intro === "skip" && prefersReducedMotion)) writeIntroSeen();
@@ -106,7 +120,12 @@ export default function Hero() {
       {intro === "play" && <MainStarIntro onDone={() => setIntro("finished")} />}
       <AnimatePresence>
         {(video === "first" || video === "replay") && (
-          <IntroVideo key={video} onFinish={handleVideoFinish} onStart={video === "first" ? writeVideoSeen : undefined} />
+          <IntroVideo
+            key={video}
+            opening={video === "replay" ? "replay" : fromLaunch ? "launch" : "first"}
+            onFinish={handleVideoFinish}
+            onStart={video === "first" ? writeVideoSeen : undefined}
+          />
         )}
       </AnimatePresence>
       {/* 첫 방문 연출 중에는 홈 조각이 날아와 다이아 자리에서 반짝이므로, 다이아 자체의 반짝임은 생략한다. */}

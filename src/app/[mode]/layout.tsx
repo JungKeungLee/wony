@@ -12,6 +12,7 @@ import YearEndCountdown from "@/components/effects/YearEndCountdown";
 import StageModeController from "@/components/effects/StageModeController";
 import Footer from "@/components/layout/Footer";
 import { nanumMyeongjo, notoSansKr, playfairDisplay } from "../fonts";
+import { INTRO_PENDING_SCRIPT } from "@/lib/introEntry";
 import "../globals.css";
 
 /**
@@ -55,7 +56,14 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[mo
     <html
       lang="ko"
       className={`${notoSansKr.variable} ${nanumMyeongjo.variable} ${playfairDisplay.variable} h-full antialiased`}
+      // 첫 방문 덮개 스크립트가 그리기 전에 <html>에 속성을 붙이므로(아래) 그 차이는 경고하지 않는다.
+      suppressHydrationWarning
     >
+      <head>
+        {/* 메인 첫 방문이면 그리기 전에 검은 덮개를 씌운다 - 인트로 화면이 뜨기 전 메인이 잠깐 비치지 않게(src/lib/introEntry.ts).
+            인트로가 있는 정식 공개 화면에서만(참여용 사전 공개 홈에는 인트로가 없다). */}
+        {effectiveMode === "public" && <script dangerouslySetInnerHTML={{ __html: INTRO_PENDING_SCRIPT }} />}
+      </head>
       <body className="min-h-full bg-bg text-text">
         <SiteModeProvider effectiveMode={effectiveMode} isPreview={isPreview}>
           <CinematicTransitionProvider>

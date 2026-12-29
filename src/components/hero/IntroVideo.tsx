@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStarFieldCover } from "@/components/effects/StarField";
 import { usePauseMusicWhile } from "@/context/MusicContext";
 import { INTRO_VIDEO_PATH } from "@/lib/apiPaths";
@@ -12,8 +12,10 @@ import { hideAutoCaptions, loadYouTubeApi, preloadYouTubeApi, type YTPlayer } fr
  * 팬사이트 첫 진입 인트로 영상(시상식 → 워니 수상 → 귀가 → 휴대폰 알림 → 하이라이트, YouTube 일부 공개) - 사이트 안에서 재생한다.
  * - 영상 ID는 GET /api/intro-video(Cloudflare Secret INTRO_VIDEO_ID)에서 받는다. 히든 페이지 연말 결산 영상(YEAR_END_VIDEO_ID)과 별도다.
  *   공개 전에는 미리보기 쿠키가 있을 때만 ID를 알려 주므로, 일반 방문자 화면에는 이 영상이 나오지 않는다.
- * - 준비하는 동안 검은 화면에 별만 은은하게 빛난다. 플레이어가 준비되면 소리와 함께 자동 재생을 시도하고, 브라우저가 막으면
- *   [▶ 인트로 보기] 버튼을 띄운다(누르는 순간 소리와 함께 재생). 그래도 시작되지 않으면 YouTube 플레이어를 그대로 보여 준다(직접 누르기).
+ * - 준비하는 동안 검은 화면에 별만 은은하게 빛난다(첫 방문은 별빛이 피어오르는 짧은 전환 OPENING_MS를 거친 뒤 재생 - 그 사이 플레이어를 준비).
+ *   플레이어가 준비되면 처음부터 소리와 함께 재생을 시도하고, 브라우저가 막았을 때만 [▶ 인트로 보기] 버튼을 띄운다(누르는 순간 소리와 함께 재생).
+ *   (아직 버퍼링 중이면 막힌 것으로 보지 않고 조금 더 기다린다.) 그래도 시작되지 않으면 YouTube 플레이어를 그대로 보여 준다(직접 누르기).
+ *   무음 자동 재생으로 바꾸지는 않는다. 플레이어(로딩 화면 포함)는 실제 재생이 시작된 뒤에야 서서히 보인다.
  * - 일시정지·음량·전체화면은 YouTube 플레이어 기본 조작으로 한다. 오른쪽 위 [건너뛰기](Esc)는 언제든 쓸 수 있다.
  * - 영상이 끝나거나 건너뛰면 onFinish("watched" | "skipped"), ID가 없거나 불러오지 못하면 onFinish("failed") - 어느 경우든 사이트는 그대로 열린다.
  *   (오버레이를 걷어내는 페이드는 부모의 AnimatePresence exit로 한다 - 걷히는 동안 뒤에서 별 인트로가 검은 화면으로 이어 시작한다.)
@@ -22,10 +24,18 @@ import { hideAutoCaptions, loadYouTubeApi, preloadYouTubeApi, type YTPlayer } fr
 
 const YT_ENDED = 0;
 const YT_PLAYING = 1;
+const YT_BUFFERING = 3;
 /** ID 받기·플레이어 스크립트·영상 준비가 이 시간 안에 끝나지 않으면 불러오기 실패로 보고 사이트로 넘어간다. */
 const LOAD_TIMEOUT_MS = 15000;
 /** 준비가 끝난 뒤 이 시간 안에 자동 재생이 시작되지 않으면 [▶ 인트로 보기] 버튼을 띄운다. */
 const AUTOPLAY_WAIT_MS = 1500;
+/** 버퍼링 중이면 막힌 것으로 보지 않고 이 시간까지는 더 기다린다(느린 회선에서 버튼이 잠깐 떴다 사라지지 않게). */
+const AUTOPLAY_BUFFERING_MAX_MS = 6000;
+/**
+ * 화면이 열린 뒤 재생을 시도하기까지 최소 시간 - 별빛 전환을 보여 주는 동안 플레이어를 준비한다.
+ * first: 공개 이후 첫 방문(1~2초 별빛 전환), launch: 공개 예고 화면의 정각 연출을 막 거쳐 옴(바로), replay: [▶ INTRO] 다시 보기(바로).
+ */
+const OPENING_MS = { first: 1400, launch: 0, replay: 0 } as const;
 /** 버튼을 누른 뒤에도 이 시간 안에 재생이 시작되지 않으면(일부 모바일) YouTube 플레이어를 직접 누를 수 있게 보여 준다. */
 const TAP_WATCHDOG_MS = 3500;
 /** 재생 중 입력이 없으면 이 시간 뒤 오른쪽 위 버튼을 숨긴다(영상만 남게). */
@@ -33,7 +43,10 @@ const CONTROLS_IDLE_MS = 2500;
 
 export type IntroVideoResult = "watched" | "skipped" | "failed";
 
+export type IntroOpening = keyof typeof OPENING_MS;
+
 interface IntroVideoProps {
+  opening: IntroOpening;
   onFinish: (result: IntroVideoResult) => void;
   /** 재생이 실제로 시작된 순간(첫 진입 기록을 남길 때 쓴다). */
   onStart?: () => void;
@@ -56,7 +69,8 @@ export function fetchIntroVideoId(): Promise<string | null> {
   return idPromise;
 }
 
-export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
+export default function IntroVideo({ opening, onFinish, onStart }: IntroVideoProps) {
+  const reducedMotion = useReducedMotion() === true;
   // 불투명한 전체 화면이 덮는 동안 뒤의 배경 별 캔버스 그리기를 멈춘다.
   useStarFieldCover(true);
   usePauseMusicWhile(true, { outMs: 500, inMs: 1400 });
@@ -70,6 +84,8 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
     onStartRef.current = onStart;
   });
   const [ready, setReady] = useState(false);
+  /** 재생을 요청한 시각(별빛 전환이 끝나고 플레이어가 준비된 뒤). 0이면 아직. */
+  const [playRequestedAt, setPlayRequestedAt] = useState(0);
   const [started, setStarted] = useState(false);
   const [askTap, setAskTap] = useState(false);
   const [tapped, setTapped] = useState(false);
@@ -85,6 +101,10 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
 
   useEffect(() => {
     let cancelled = false;
+    let playTimer: number | undefined;
+    const openedAt = performance.now();
+    // 플레이어 스크립트는 영상 ID와 상관없는 공용 스크립트라 ID를 받는 동안 함께 불러 둔다(ID는 서버가 허락할 때만 받는다).
+    preloadYouTubeApi();
     fetchIntroVideoId()
       .then((videoId) => {
         if (cancelled) return;
@@ -96,11 +116,17 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
             host: "https://www.youtube-nocookie.com",
             width: "100%",
             height: "100%",
-            playerVars: { autoplay: 1, playsinline: 1, controls: 1, fs: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, cc_load_policy: 0 },
+            // 재생은 별빛 전환이 끝난 뒤 직접 시작한다(autoplay: 0) - 항상 처음부터.
+            playerVars: { autoplay: 0, start: 0, playsinline: 1, controls: 1, fs: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, cc_load_policy: 0 },
             events: {
               onReady: (e) => {
                 setReady(true);
-                e.target.playVideo();
+                const wait = Math.max(0, OPENING_MS[opening] - (performance.now() - openedAt));
+                playTimer = window.setTimeout(() => {
+                  if (cancelled) return;
+                  setPlayRequestedAt(performance.now());
+                  e.target.playVideo();
+                }, wait);
               },
               onStateChange: (e) => {
                 if (e.data === YT_PLAYING) {
@@ -125,10 +151,12 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
       });
     return () => {
       cancelled = true;
+      if (playTimer) window.clearTimeout(playTimer);
       playerRef.current?.destroy();
       playerRef.current = null;
     };
-     
+    // 플레이어는 화면이 열릴 때 한 번만 만든다(opening은 key로 화면마다 고정).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 불러오기 시간 초과 - 영상 없이 사이트로.
@@ -139,12 +167,18 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
      
   }, [ready]);
 
-  // 자동 재생이 막혔으면 [▶ 인트로 보기]
+  // 소리 있는 자동 재생이 막혔을 때만 [▶ 인트로 보기] - 버퍼링 중이면 조금 더 기다린다.
   useEffect(() => {
-    if (!ready || started || tapped) return;
-    const id = window.setTimeout(() => setAskTap(true), AUTOPLAY_WAIT_MS);
+    if (!playRequestedAt || started || tapped) return;
+    let id = 0;
+    const check = () => {
+      const buffering = playerRef.current?.getPlayerState?.() === YT_BUFFERING;
+      if (buffering && performance.now() - playRequestedAt < AUTOPLAY_BUFFERING_MAX_MS) id = window.setTimeout(check, 500);
+      else setAskTap(true);
+    };
+    id = window.setTimeout(check, AUTOPLAY_WAIT_MS);
     return () => window.clearTimeout(id);
-  }, [ready, started, tapped]);
+  }, [playRequestedAt, started, tapped]);
 
   // 눌렀는데도 시작되지 않으면 YouTube 플레이어를 직접 누를 수 있게 보여 준다.
   useEffect(() => {
@@ -215,9 +249,28 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
         <div ref={hostRef} className="absolute inset-0" />
       </div>
 
+      <AnimatePresence>
       {!revealed && (
-        <div role="status" aria-label="인트로 영상 준비 중" className="absolute flex flex-col items-center gap-5">
-          <span className="animate-pulse text-xl text-star/70 [text-shadow:0_0_14px_rgba(255,214,140,0.7)]">✦</span>
+        <motion.div
+          role="status"
+          aria-label="인트로 영상 준비 중"
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="absolute flex flex-col items-center gap-5"
+        >
+          {/* 별빛 전환: 검은 화면 가운데에서 금빛 별이 피어오른다(첫 방문은 조금 더 크게, 그 밖에는 은은하게). */}
+          <motion.span
+            initial={reducedMotion ? false : { opacity: 0, scale: opening === "first" ? 0.55 : 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: opening === "first" ? 1.2 : 0.8, ease: [0.22, 1, 0.36, 1] }}
+            className="relative flex h-8 w-8 items-center justify-center"
+          >
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-[-180%] rounded-full bg-[radial-gradient(circle,rgba(255,222,160,0.2)_0%,rgba(255,210,140,0.06)_40%,transparent_70%)]"
+            />
+            <span className={`text-xl text-star/80 [text-shadow:0_0_14px_rgba(255,214,140,0.7)] ${reducedMotion ? "" : "animate-pulse"}`}>✦</span>
+          </motion.span>
           {askTap && (
             <motion.button
               type="button"
@@ -231,8 +284,9 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
               ▶ 인트로 보기
             </motion.button>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <button
         type="button"

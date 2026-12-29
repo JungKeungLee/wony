@@ -6,7 +6,7 @@ import { BROADCAST_STATS_2026 } from "@/data/broadcastStats";
 import { isLowPowerDevice } from "@/lib/lowPower";
 
 /**
- * 294번의 방송 나이테 별자리 - 확정된 1~11월 월별 방송 횟수(BROADCAST_STATS_2026.monthly)만 쓴다.
+ * 방송 나이테 별자리 - 월별 방송 횟수(BROADCAST_STATS_2026.monthly)만 쓴다(1~11월 결산표, 12월 다시보기 기준).
  * 안쪽 고리가 1월, 바깥 고리가 11월이고, 점 하나가 방송 1회다. 화면에 들어오면 안쪽 고리부터
  * 차례로(고리 안에서는 12시 방향부터 시계 방향으로) 점이 켜지고, 가운데 숫자가 켜진 점 수만큼
  * 함께 올라간다. 고리를 가리키거나(PC) 누르면(모바일) 그 달의 방송 횟수를 보여준다.
@@ -18,6 +18,7 @@ import { isLowPowerDevice } from "@/lib/lowPower";
 const MONTHS = BROADCAST_STATS_2026.monthly;
 const TOTAL = BROADCAST_STATS_2026.broadcastCount;
 const RING_COUNT = MONTHS.length;
+const LAST_MONTH = MONTHS[MONTHS.length - 1].month;
 
 /** 타이밍(ms) */
 const RING_GAP = 330;
@@ -252,7 +253,7 @@ export default function BroadcastRings() {
           setFocusRing((prev) => (ring === prev ? null : ring));
         }}
         role="img"
-        aria-label={`2026년 1월부터 11월까지 방송 ${TOTAL}회를 월별 고리로 나타낸 그림. ${MONTHS.map(
+        aria-label={`2026년 1월부터 ${LAST_MONTH}월까지 방송 ${TOTAL}회를 월별 고리로 나타낸 그림. ${MONTHS.map(
           (m) => `${m.month}월 ${m.broadcasts}회`
         ).join(", ")}`}
       >
@@ -277,7 +278,7 @@ export default function BroadcastRings() {
       </div>
 
       <p className="mt-6 break-keep text-center text-[11px] leading-relaxed text-text-soft/70 sm:text-xs">
-        안쪽 고리 1월 → 바깥 고리 11월 · 점 하나 = 방송 1회
+        안쪽 고리 1월 → 바깥 고리 {LAST_MONTH}월 · 점 하나 = 방송 1회
         <br />
         월별 방송 횟수 기준 · {BROADCAST_STATS_2026.periodLabel}
         {done && <span className="hidden sm:inline"> · 고리에 마우스를 올리면 그 달의 횟수가 보입니다</span>}

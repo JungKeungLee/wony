@@ -3,7 +3,7 @@ import { BROADCAST_STATS_2026, formatMonthKo, formatSeconds } from "@/data/broad
 
 /**
  * STATISTICS 페이지에 쓰이는 정적 데이터.
- * 기록 카드·TOP 3·월별 차트의 숫자는 전부 src/data/broadcastStats.ts(2026년 1~11월 결산)에서
+ * 기록 카드·TOP 3·월별 차트의 숫자는 전부 src/data/broadcastStats.ts(1~11월 결산표 + 12월 다시보기 기준)에서
  * 가져온다 - 여기서는 화면에 보여줄 문구 형태로만 바꾼다. 숫자를 고치려면 그 파일만 수정하면 된다.
  */
 const stats = BROADCAST_STATS_2026;

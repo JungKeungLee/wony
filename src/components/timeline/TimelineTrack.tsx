@@ -37,6 +37,9 @@ type PendingUpload =
   | { kind: "cover"; month: number }
   | { kind: "small"; month: number; sortOrder: number };
 
+/** 대표·작은 이미지 목록 조회가 실패했을 때 다시 묻는 간격(최대 2번). */
+const LIST_RETRY_DELAYS_MS = [1500, 4000];
+
 export default function TimelineTrack({ months }: { months: TimelineMonthData[] }) {
   const isAdmin = useIsAdmin();
   const [modal, setModal] = useState<TimelineModalState | null>(null);
@@ -72,26 +75,27 @@ export default function TimelineTrack({ months }: { months: TimelineMonthData[] 
 
   useEffect(() => {
     let cancelled = false;
+    const timers: number[] = [];
 
-    fetchTimelineImages()
-      .then((map) => {
-        if (!cancelled) setCoverImages(map);
-      })
-      .catch(() => {
-        // 대표 이미지 조회 실패는 Timeline 열람 자체를 막을 정도는 아니므로 조용히
-        // 무시하고, 각 월은 그냥 기존 Placeholder(+ 사진 추가 버튼)로 보인다.
-      });
+    // 이미지 목록 조회가 일시적으로 실패하면(네트워크 순간 끊김·공개 직후 요청 몰림) 몇 번만 다시 묻는다.
+    // 끝내 실패하면 Timeline 열람 자체는 막지 않고, 각 월은 기존 자리표시(IMAGE SOON)로 보인다.
+    function load<T>(fetcher: () => Promise<T>, apply: (value: T) => void, attempt = 0) {
+      fetcher()
+        .then((value) => {
+          if (!cancelled) apply(value);
+        })
+        .catch(() => {
+          if (cancelled || attempt >= LIST_RETRY_DELAYS_MS.length) return;
+          timers.push(window.setTimeout(() => load(fetcher, apply, attempt + 1), LIST_RETRY_DELAYS_MS[attempt]));
+        });
+    }
 
-    fetchTimelineSmallImages()
-      .then((map) => {
-        if (!cancelled) setSmallImages(map);
-      })
-      .catch(() => {
-        // 마찬가지로 조용히 무시하고 각 슬롯은 [ + 사진 추가 ] 상태로 보인다.
-      });
+    load(fetchTimelineImages, setCoverImages);
+    load(fetchTimelineSmallImages, setSmallImages);
 
     return () => {
       cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 

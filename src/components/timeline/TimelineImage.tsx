@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { isMissingLocalTimelineImage } from "@/lib/timelineImages";
 
@@ -20,6 +20,9 @@ interface TimelineImageProps {
  * 새 src를 다시 시도하지 않는다. key를 바꿔 컴포넌트를 새로 마운트시켜야
  * hasError가 깨끗하게 초기화된다.
  */
+/** 원격 이미지(Storage)가 일시적으로 실패하면 이 간격으로 몇 번만 다시 받는다(최대 2번, 그 뒤 자리표시). */
+const RETRY_DELAYS_MS = [1200, 3500];
+
 export default function TimelineImage({
   src,
   alt,
@@ -30,6 +33,26 @@ export default function TimelineImage({
 }: TimelineImageProps) {
   // 배포에 없는 정적 placeholder 경로면 404 요청 없이 처음부터 자리표시를 보여준다.
   const [hasError, setHasError] = useState(() => isMissingLocalTimelineImage(src));
+  /** 지금까지 다시 받은 횟수 - 바뀔 때마다 주소 끝에 표시를 붙여 브라우저가 실패한 응답을 재사용하지 않게 한다. */
+  const [retry, setRetry] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const canRetry = /^https?:\/\//.test(src) && retry < RETRY_DELAYS_MS.length;
+
+  useEffect(() => {
+    if (!waiting) return;
+    const id = window.setTimeout(() => {
+      setRetry((n) => n + 1);
+      setWaiting(false);
+    }, RETRY_DELAYS_MS[retry]);
+    return () => window.clearTimeout(id);
+  }, [waiting, retry]);
+
+  function handleError() {
+    if (canRetry) setWaiting(true);
+    else setHasError(true);
+  }
+
+  const currentSrc = retry === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}retry=${retry}`;
 
   return (
     <div
@@ -45,15 +68,16 @@ export default function TimelineImage({
             IMAGE SOON
           </span>
         </div>
-      ) : (
+      ) : waiting ? null : (
         <Image
-          src={src}
+          key={currentSrc}
+          src={currentSrc}
           alt={alt}
           fill
           sizes={sizes}
           priority={priority}
           className="object-cover"
-          onError={() => setHasError(true)}
+          onError={handleError}
         />
       )}
     </div>

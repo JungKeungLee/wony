@@ -13,6 +13,7 @@ import {
 import { useSitePathname } from "@/lib/useSitePathname";
 import { DEFAULT_BGM_SRC, DEFAULT_BGM_VOLUME, SURPRISE_BGM_DEFAULT_VOLUME, SURPRISE_BGM_SRC } from "@/lib/constants";
 import { useSiteMode } from "./SiteModeContext";
+import { whenIntroPendingCleared } from "@/lib/introEntry";
 
 const VOLUME_STORAGE_KEY = "wony-bgm-volume";
 const PLAY_PREFERENCE_STORAGE_KEY = "wony-bgm-play-preference";
@@ -447,16 +448,30 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         });
     }
 
-    audio
-      ?.play()
-      .then(handlePlaySuccess)
-      .catch(() => {
-        if (!isMounted) return;
+    function tryStart() {
+      if (!isMounted) return;
+      // 첫 방문 인트로(영상·별 인트로)가 먼저 열렸으면 지금은 켜지 않고, 화면이 닫힐 때(resumeForOverlay) 켜지게 표시만 한다 -
+      // 영상이 뜨기 직전 BGM이 잠깐 울렸다가 꺼지지 않게. 그때 막히면 첫 상호작용 때 다시 시도한다.
+      if (overlayHoldsRef.current > 0) {
+        duckedRef.current = true;
         events.forEach((event) => window.addEventListener(event, retryOnInteraction));
-      });
+        return;
+      }
+      audio
+        ?.play()
+        .then(handlePlaySuccess)
+        .catch(() => {
+          if (!isMounted) return;
+          events.forEach((event) => window.addEventListener(event, retryOnInteraction));
+        });
+    }
+
+    // 메인 첫 방문 덮개가 씌워져 있으면(인트로를 띄울지 정하는 중) 걷힌 뒤에 시도한다(src/lib/introEntry.ts).
+    const cancelWait = whenIntroPendingCleared(tryStart);
 
     return () => {
       isMounted = false;
+      cancelWait();
       detachRetryListeners();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
