@@ -75,6 +75,7 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
   const [tapped, setTapped] = useState(false);
   const [showPlayer, setShowPlayer] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [ended, setEnded] = useState(false);
 
   function finish(result: IntroVideoResult) {
     if (finishedRef.current) return;
@@ -108,7 +109,11 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
                   setAskTap(false);
                   onStartRef.current?.();
                 }
-                if (e.data === YT_ENDED) finish("watched");
+                if (e.data === YT_ENDED) {
+                  // 끝 화면(다시 보기·추천 영상)이 닫히는 페이드 동안 비치지 않게 플레이어를 바로 숨긴다(영상 끝은 검은 화면).
+                  setEnded(true);
+                  finish("watched");
+                }
               },
               onError: () => finish("failed"),
             },
@@ -164,7 +169,8 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
      
   }, []);
 
-  // 재생 중 마우스·터치가 잠시 없으면 오른쪽 위 버튼을 숨긴다.
+  // 재생 중 마우스·터치가 잠시 없으면 오른쪽 위 버튼을 숨긴다(투명하게만 - 영상 위 마우스 움직임은 iframe 안이라 감지되지 않으므로,
+  // 숨긴 상태에서도 그 자리에 마우스를 올리면 다시 보이고 바로 누를 수 있게 둔다).
   useEffect(() => {
     if (!started) return;
     let timer = window.setTimeout(() => setIdle(true), CONTROLS_IDLE_MS);
@@ -204,7 +210,7 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black"
     >
       <div
-        className={`relative aspect-video w-[min(100vw,calc(100svh*16/9))] transition-opacity duration-[900ms] ease-out ${revealed ? "opacity-100" : "opacity-0"}`}
+        className={`relative aspect-video w-[min(100vw,calc(100svh*16/9))] transition-opacity ease-out ${ended ? "opacity-0 duration-0" : revealed ? "opacity-100 duration-[900ms]" : "opacity-0 duration-[900ms]"}`}
       >
         <div ref={hostRef} className="absolute inset-0" />
       </div>
@@ -231,7 +237,7 @@ export default function IntroVideo({ onFinish, onStart }: IntroVideoProps) {
       <button
         type="button"
         onClick={() => finish("skipped")}
-        className={`absolute right-4 top-4 z-10 border border-white/20 bg-black/50 px-3 py-1.5 text-[11px] tracking-[0.15em] text-white/80 transition-opacity duration-500 hover:border-star hover:text-star sm:right-6 sm:top-6 ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`absolute right-4 top-4 z-10 border border-white/20 bg-black/50 px-3 py-1.5 text-[11px] tracking-[0.15em] text-white/80 transition-opacity duration-500 hover:border-star hover:text-star sm:right-6 sm:top-6 ${idle ? "opacity-0 focus-visible:opacity-100" : "opacity-100"}`}
       >
         건너뛰기 ✕
       </button>

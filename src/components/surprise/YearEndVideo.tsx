@@ -120,7 +120,8 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     };
   }, [onHome]);
 
-  // 마우스·터치가 잠시 없으면 오른쪽 위 버튼을 숨긴다.
+  // 마우스·터치가 잠시 없으면 오른쪽 위 버튼을 숨긴다(투명하게만 - 영상 위 마우스 움직임은 iframe 안이라 감지되지 않으므로,
+  // 숨긴 상태에서도 그 자리에 마우스를 올리면 다시 보이고 바로 누를 수 있게 둔다).
   useEffect(() => {
     let timer = window.setTimeout(() => setIdle(true), CONTROLS_IDLE_MS);
     function wake() {
@@ -165,7 +166,7 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black"
     >
       <div
-        className={`relative aspect-video w-[min(100vw,calc(100svh*16/9))] transition-opacity duration-[900ms] ease-out ${revealed ? "opacity-100" : "opacity-0"}`}
+        className={`relative aspect-video w-[min(100vw,calc(100svh*16/9))] transition-opacity ease-out ${showEnd ? "opacity-0 duration-0" : revealed ? "opacity-100 duration-[900ms]" : "opacity-0 duration-[900ms]"}`}
       >
         <div ref={hostRef} className="absolute inset-0" />
       </div>
@@ -184,7 +185,7 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
         <button
           type="button"
           onClick={onHome}
-          className={`absolute right-4 top-4 z-10 border border-white/20 bg-black/50 px-3 py-1.5 text-[11px] tracking-[0.15em] text-white/80 transition-opacity duration-500 hover:border-star hover:text-star sm:right-6 sm:top-6 ${idle ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          className={`absolute right-4 top-4 z-10 border border-white/20 bg-black/50 px-3 py-1.5 text-[11px] tracking-[0.15em] text-white/80 transition-opacity duration-500 hover:border-star hover:text-star sm:right-6 sm:top-6 ${idle ? "opacity-0 focus-visible:opacity-100" : "opacity-100"}`}
         >
           건너뛰기 ✕
         </button>
