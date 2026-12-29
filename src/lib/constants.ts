@@ -99,8 +99,13 @@ export function isVideoVoteClosed(now: number = Date.now()): boolean {
 export const DEFAULT_BGM_SRC = "/audio/Before_the_Snow_Melts.mp3";
 export const SURPRISE_BGM_SRC = "/audio/decembers-quiet-turning.mp3";
 
-/** 배경음악 기본 볼륨 (0~1). 두 트랙 모두 동일하게 적용된다. 사용자가 직접 조절하면 localStorage에 저장되어 이 값을 덮어쓴다. */
-export const DEFAULT_BGM_VOLUME = 0.09;
+/**
+ * 일반 페이지 배경음악 기본 볼륨 (0~1) - 12/29 요청으로 1%(기존 9%).
+ * 사용자가 직접 조절하면 localStorage에 저장되고, 그 값이 두 트랙 모두에 그대로 쓰인다.
+ */
+export const DEFAULT_BGM_VOLUME = 0.01;
+/** /surprise(파이널 페이지) 엔딩곡 기본 볼륨 - 사이트 기본 음량 변경의 영향을 받지 않도록 기존 9% 유지. */
+export const SURPRISE_BGM_DEFAULT_VOLUME = 0.09;
 
 /**
  * Footer에 노출할 공식/관련 채널 링크.

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { PREVIEW_COOKIE_NAME } from "@/lib/siteMode";
 import { verifyPreviewCookieValue } from "@/lib/previewAuth";
 import { getServerLaunchPhase } from "@/server/launchClock";
+import { parseYouTubeId } from "@/server/youtubeId";
 
 /**
  * 히든 페이지 마지막 "2026년 연말 결산 영상"의 YouTube 영상 ID - GET /api/year-end-video
@@ -10,26 +11,8 @@ import { getServerLaunchPhase } from "@/server/launchClock";
  * - 값은 영상 ID(11자) 또는 YouTube 주소(youtu.be/…, watch?v=…, shorts/…, embed/…, live/…) 그대로 넣어도 된다.
  *   바꿀 때: npx wrangler secret put YEAR_END_VIDEO_ID  (입력 프롬프트에 주소를 붙여 넣기 - 같은 코드로 새 버전이 바로 배포된다)
  * - 값이 없거나 알아볼 수 없으면 { id: null } - 화면은 영상 없이 기존처럼 HOME으로 간다.
+ * - 첫 진입 인트로 영상은 별도 설정(INTRO_VIDEO_ID, app/api/intro-video)이다 - 이 값과 섞지 않는다.
  */
-const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-
-function parseYouTubeId(value: string): string | null {
-  const v = value.trim();
-  if (YOUTUBE_ID.test(v)) return v;
-  try {
-    const url = new URL(v);
-    const host = url.hostname.replace(/^(www|m|music)\./, "");
-    let id: string | null = null;
-    if (host === "youtu.be") id = url.pathname.slice(1).split("/")[0];
-    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-      id = url.searchParams.get("v") ?? url.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/)?.[1] ?? null;
-    }
-    return id && YOUTUBE_ID.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function GET(request: NextRequest) {
   const authorized =
     getServerLaunchPhase() === "public" ||

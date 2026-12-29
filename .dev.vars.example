@@ -2,3 +2,6 @@
 # .dev.vars가 있으면 wrangler는 .env.local 대신 이 파일만 로컬 Secret으로 읽는다.
 # 실제 배포 환경의 값은 `wrangler secret put FULL_PREVIEW_KEY` 또는 Cloudflare 대시보드 Secret으로 넣는다.
 FULL_PREVIEW_KEY=
+
+# 첫 진입 인트로 영상 YouTube ID(또는 주소). 비워 두면 인트로 영상 없이 별 인트로부터 시작. 히든 페이지 연말 결산 영상(YEAR_END_VIDEO_ID)과 별개.
+INTRO_VIDEO_ID=

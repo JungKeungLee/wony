@@ -3,79 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useStarFieldCover } from "@/components/effects/StarField";
+import { hideAutoCaptions, loadYouTubeApi, preloadYouTubeApi, type YTPlayer } from "@/lib/youtubePlayer";
+
+export { preloadYouTubeApi };
 
 /**
- * 히든 페이지 마지막 [HOME으로 돌아가기]를 누르면 나오는 "2026년 연말 결산 영상"(YouTube 일부 공개 영상).
+ * 히든 페이지 마지막 [HOME으로 돌아가기]를 누르면 나오는 파이널 엔딩 영상(YouTube 일부 공개 영상).
  * - YouTube 플레이어 스크립트·iframe은 이 오버레이가 열릴 때(버튼을 누른 뒤)에만 불러온다.
  * - 버튼 클릭(사용자 동작) 직후에 열리므로 소리와 함께 자동 재생을 시도하고, 브라우저가 막으면 YouTube 재생 버튼이 보인다.
  * - 마지막 화면이 보일 때 플레이어 스크립트를 미리 받아 두고(preloadYouTubeApi), 영상이 준비되는 동안에는 검은 화면에
  *   작은 별만 은은하게 빛나다가 재생이 시작되면 영상이 부드럽게 떠오른다.
- * - 영상이 끝나면 마무리 문구와 그 아래 [HOME으로 돌아가기] 버튼만 차례로 나타난다(자동 이동 없음).
+ * - 마무리 문구는 영상 안에 들어 있으므로, 영상이 끝나면 어두운 화면에 [HOME으로 돌아가기] 버튼만 천천히 나타난다
+ *   (자동 이동·카운트다운 없음).
  *   재생 중에도 오른쪽 위 [건너뛰기]로 바로 HOME에 갈 수 있다(Esc도 같다).
  * - 브라우저가 소리 있는 자동 재생을 막아 PLAY_WATCHDOG_MS 안에 재생이 시작되지 않으면 [영상 재생] 버튼을 띄운다(누르면 재생).
- * - 영상을 불러오지 못하면(삭제·퍼가기 금지·플레이어 로딩 시간 초과 등) 안내와 함께 HOME 버튼만 보여준다.
+ * - 영상을 불러오지 못하면(삭제·퍼가기 금지·플레이어 로딩 시간 초과 등) 안내와 함께 [다시 시도]·[HOME] 버튼을 보여준다.
  */
-
-type YTPlayer = { playVideo: () => void; seekTo: (s: number, allow: boolean) => void; destroy: () => void; getPlayerState?: () => number };
-type YTNamespace = {
-  Player: new (
-    el: HTMLElement,
-    opts: {
-      videoId: string;
-      host?: string;
-      width?: string;
-      height?: string;
-      playerVars?: Record<string, number | string>;
-      events?: {
-        onReady?: (e: { target: YTPlayer }) => void;
-        onStateChange?: (e: { data: number; target: YTPlayer }) => void;
-        onError?: () => void;
-      };
-    }
-  ) => YTPlayer;
-};
-declare global {
-  interface Window {
-    YT?: YTNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-let apiPromise: Promise<YTNamespace> | null = null;
-function loadYouTubeApi(): Promise<YTNamespace> {
-  if (window.YT?.Player) return Promise.resolve(window.YT);
-  if (apiPromise) return apiPromise;
-  apiPromise = new Promise((resolve, reject) => {
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      prev?.();
-      if (window.YT) resolve(window.YT);
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = () => {
-      apiPromise = null;
-      reject(new Error("youtube-api"));
-    };
-    document.head.appendChild(script);
-  });
-  return apiPromise;
-}
-
-/** 마지막 화면이 보일 때 미리 부른다 - YouTube 연결을 열고 플레이어 스크립트만 받아 둔다(영상·iframe은 만들지 않음). */
-export function preloadYouTubeApi() {
-  if (typeof document === "undefined") return;
-  for (const href of ["https://www.youtube-nocookie.com", "https://i.ytimg.com"]) {
-    if (document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)) continue;
-    const link = document.createElement("link");
-    link.rel = "preconnect";
-    link.href = href;
-    link.crossOrigin = "anonymous";
-    document.head.appendChild(link);
-  }
-  loadYouTubeApi().catch(() => {});
-}
 
 const YT_ENDED = 0;
 const YT_PLAYING = 1;
@@ -83,8 +26,6 @@ const YT_PLAYING = 1;
 const LOAD_TIMEOUT_MS = 15000;
 /** 준비가 끝난 뒤 이 시간 안에 재생이 시작되지 않으면 자동 재생이 막힌 것으로 보고 [영상 재생] 버튼을 띄운다. */
 const PLAY_WATCHDOG_MS = 3500;
-/** 영상이 끝난 뒤 보여주는 마무리 문구. */
-const END_LINE = "이것으로 정말, 2026년의 한 해가 마무리되었습니다.";
 /** 재생 중 입력이 없으면 이 시간 뒤 오른쪽 위 버튼을 숨긴다(영상만 남게). */
 const CONTROLS_IDLE_MS = 2500;
 
@@ -104,18 +45,24 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
   const [ready, setReady] = useState(false);
   const [started, setStarted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  /** [다시 시도]를 누를 때마다 올려서 플레이어를 새로 만든다. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    const host = hostRef.current;
     loadYouTubeApi()
       .then((YT) => {
-        if (cancelled || !hostRef.current) return;
-        playerRef.current = new YT.Player(hostRef.current, {
+        if (cancelled || !host) return;
+        // YouTube가 이 요소를 iframe으로 바꿔 끼우므로 React가 관리하지 않는 자식 요소에 붙인다([다시 시도] 때 새로 만든다).
+        const mount = document.createElement("div");
+        host.replaceChildren(mount);
+        playerRef.current = new YT.Player(mount, {
           videoId,
           host: "https://www.youtube-nocookie.com",
           width: "100%",
           height: "100%",
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3 },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, cc_load_policy: 0 },
           events: {
             onReady: (e) => {
               setReady(true);
@@ -123,6 +70,7 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
             },
             onStateChange: (e) => {
               if (e.data === YT_PLAYING) {
+                hideAutoCaptions(e.target);
                 setStarted(true);
                 setNeedsTap(false);
               }
@@ -139,8 +87,9 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
       cancelled = true;
       playerRef.current?.destroy();
       playerRef.current = null;
+      host?.replaceChildren();
     };
-  }, [videoId]);
+  }, [videoId, attempt]);
 
   // 불러오기 시간 초과
   useEffect(() => {
@@ -188,6 +137,14 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     };
   }, []);
 
+  function retry() {
+    setFailed(false);
+    setReady(false);
+    setStarted(false);
+    setNeedsTap(false);
+    setAttempt((n) => n + 1);
+  }
+
   function tapToPlay() {
     setNeedsTap(false);
     playerRef.current?.playVideo();
@@ -201,7 +158,7 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="2026년 연말 결산 영상"
+      aria-label="파이널 엔딩 영상"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6, ease: "easeOut" }}
@@ -248,28 +205,39 @@ export default function YearEndVideo({ videoId, onHome }: YearEndVideoProps) {
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1.2, ease: "easeOut" }}
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-10 bg-[#04050b] px-6 text-center"
+          transition={{ duration: failed ? 0.8 : 2, ease: "easeOut" }}
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-8 bg-black px-6 text-center"
         >
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.4, ease: "easeOut", delay: 0.6 }}
-            className="max-w-xl break-keep font-serif-kr text-base leading-relaxed text-text sm:text-xl"
-          >
-            {failed ? "영상을 불러오지 못했습니다." : END_LINE}
-          </motion.p>
-          <motion.button
-            type="button"
-            autoFocus
-            onClick={onHome}
+          {failed && (
+            <p className="max-w-xl break-keep font-serif-kr text-base leading-relaxed text-text sm:text-lg">
+              영상을 불러오지 못했습니다.
+            </p>
+          )}
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 1, ease: "easeOut", delay: failed ? 0.6 : 2.2 }}
-            className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+            transition={{ duration: 1.6, ease: "easeOut", delay: failed ? 0.3 : 1.8 }}
+            className="flex flex-wrap items-center justify-center gap-4"
           >
-            [ HOME으로 돌아가기 ]
-          </motion.button>
+            {failed && (
+              <button
+                type="button"
+                autoFocus
+                onClick={retry}
+                className="border border-star/50 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+              >
+                [ 다시 시도 ]
+              </button>
+            )}
+            <button
+              type="button"
+              autoFocus={!failed}
+              onClick={onHome}
+              className="border border-text-soft/40 px-8 py-3 text-sm tracking-[0.2em] text-text transition-colors hover:border-star hover:text-star"
+            >
+              [ HOME으로 돌아가기 ]
+            </button>
+          </motion.div>
         </motion.div>
       )}
     </motion.div>

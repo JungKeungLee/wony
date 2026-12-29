@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSitePathname } from "@/lib/useSitePathname";
-import { DEFAULT_BGM_SRC, DEFAULT_BGM_VOLUME, SURPRISE_BGM_SRC } from "@/lib/constants";
+import { DEFAULT_BGM_SRC, DEFAULT_BGM_VOLUME, SURPRISE_BGM_DEFAULT_VOLUME, SURPRISE_BGM_SRC } from "@/lib/constants";
 import { useSiteMode } from "./SiteModeContext";
 
 const VOLUME_STORAGE_KEY = "wony-bgm-volume";
@@ -59,12 +59,22 @@ interface MusicContextValue {
 
 const MusicContext = createContext<MusicContextValue | null>(null);
 
-function readStoredVolume(): number {
-  if (typeof window === "undefined") return DEFAULT_BGM_VOLUME;
-  const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
-  const parsed = raw === null ? NaN : Number(raw);
-  if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) return DEFAULT_BGM_VOLUME;
-  return parsed;
+/** 사용자가 직접 정한 볼륨(저장값). 없으면 null - 이때는 트랙별 기본값(trackDefaultVolume)을 쓴다. */
+function readStoredVolume(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    const parsed = raw === null ? NaN : Number(raw);
+    if (Number.isNaN(parsed) || parsed < 0 || parsed > 1) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** 트랙별 기본 볼륨 - 일반 페이지 1%, 파이널 페이지 엔딩곡은 기존 9% 유지. */
+function trackDefaultVolume(track: Track): number {
+  return track === "surprise" ? SURPRISE_BGM_DEFAULT_VOLUME : DEFAULT_BGM_VOLUME;
 }
 
 function readPlayPreference(): PlayPreference {
@@ -127,7 +137,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const pathname = useSitePathname();
   const { isContributeMode } = useSiteMode();
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolumeState] = useState<number>(readStoredVolume);
+  /** 사용자가 직접 정한 볼륨(null이면 트랙별 기본값). */
+  const [userVolume, setUserVolume] = useState<number | null>(readStoredVolume);
 
   const defaultAudioRef = useRef<HTMLAudioElement | null>(null);
   const surpriseAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -140,7 +151,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   /** 마지막 화면이 끝난 뒤 되돌리기 예약 - 같은 순간 다른 화면이 이어받으면(모달 닫힘 → 재생 창 유지 등) 취소해 BGM이 잠깐 새지 않게 한다. */
   const overlayResumeTimerRef = useRef<number | null>(null);
   const isPlayingRef = useRef(isPlaying);
-  const volumeRef = useRef(volume);
+  const userVolumeRef = useRef(userVolume);
   const crossfadeFrameRef = useRef<number | null>(null);
   const endingFadeFrameRef = useRef<number | null>(null);
   /** 영상 감상용 BGM 페이드(pauseForOverlay/resumeForOverlay의 fadeMs) 진행 프레임. */
@@ -151,8 +162,13 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   }, [isPlaying]);
 
   useEffect(() => {
-    volumeRef.current = volume;
-  }, [volume]);
+    userVolumeRef.current = userVolume;
+  }, [userVolume]);
+
+  /** 그 트랙이 실제로 내야 할 볼륨 - 사용자 설정이 있으면 그 값, 없으면 트랙별 기본값. */
+  const volumeFor = useCallback((track: Track) => userVolume ?? trackDefaultVolume(track), [userVolume]);
+  /** 비동기 콜백(재생 시작·페이드)용 - 항상 최신 사용자 설정 기준. */
+  const targetVolume = useCallback((track: Track) => userVolumeRef.current ?? trackDefaultVolume(track), []);
 
   const getAudio = useCallback((track: Track) => {
     return track === "default" ? defaultAudioRef.current : surpriseAudioRef.current;
@@ -171,7 +187,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       if (audio) {
         if (next) {
           // currentTime을 건드리지 않으므로 pause했던 지점부터 이어서 재생된다.
-          audio.volume = volumeRef.current;
+          audio.volume = targetVolume(activeTrackRef.current);
           playWhenReady(audio, (success) => {
             if (success || readPlayPreference() === "off") return;
             // 클릭이라는 명확한 사용자 동작 직후인데도 막힌 드문 경우, 다음 상호작용
@@ -198,11 +214,11 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       writePlayPreference(next ? "on" : "off");
       return next;
     });
-  }, [getActiveAudio, isContributeMode]);
+  }, [getActiveAudio, isContributeMode, targetVolume]);
 
   const setVolume = useCallback((next: number) => {
     const clamped = Math.min(1, Math.max(0, next));
-    setVolumeState(clamped);
+    setUserVolume(clamped);
     try {
       window.localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
     } catch {
@@ -279,23 +295,23 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       if (!audio) return;
       if (!audio.paused) {
         // 페이드아웃 도중에 다시 돌아온 경우 - 멈추지 않고 원래 볼륨으로 되돌린다.
-        if (fadeMs > 0) rampOverlayVolume(audio, volumeRef.current, fadeMs);
-        else audio.volume = volumeRef.current;
+        if (fadeMs > 0) rampOverlayVolume(audio, targetVolume(activeTrackRef.current), fadeMs);
+        else audio.volume = targetVolume(activeTrackRef.current);
         return;
       }
-      audio.volume = fadeMs > 0 ? 0 : volumeRef.current;
+      audio.volume = fadeMs > 0 ? 0 : targetVolume(activeTrackRef.current);
       audio
         .play()
         .then(() => {
           setIsPlaying(true);
-          if (fadeMs > 0) rampOverlayVolume(audio, volumeRef.current, fadeMs);
+          if (fadeMs > 0) rampOverlayVolume(audio, targetVolume(activeTrackRef.current), fadeMs);
         })
         .catch(() => {
           // 재생이 거부되면 조용히 무시한다. 사용자가 MUSIC ON을 다시 누르면 된다.
-          audio.volume = volumeRef.current;
+          audio.volume = targetVolume(activeTrackRef.current);
         });
     },
-    [getActiveAudio, cancelOverlayFade, rampOverlayVolume]
+    [getActiveAudio, cancelOverlayFade, rampOverlayVolume, targetVolume]
   );
 
   const resumeForOverlay = useCallback(
@@ -316,14 +332,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     if (readPlayPreference() === "off") return;
     const audio = getActiveAudio();
     if (!audio || !audio.paused) return;
-    audio.volume = volumeRef.current;
+    audio.volume = targetVolume(activeTrackRef.current);
     playWhenReady(audio, (success) => {
       if (success) {
         setIsPlaying(true);
         writePlayPreference("on");
       }
     });
-  }, [getActiveAudio, isContributeMode]);
+  }, [getActiveAudio, isContributeMode, targetVolume]);
 
   const fadeOutAndStop = useCallback(
     (durationMs: number) => {
@@ -360,24 +376,24 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     (factor: number) => {
       const audio = getActiveAudio();
       if (audio) {
-        audio.volume = Math.max(0, Math.min(1, volume * factor));
+        audio.volume = Math.max(0, Math.min(1, volumeFor(activeTrackRef.current) * factor));
       }
     },
-    [getActiveAudio, volume]
+    [getActiveAudio, volumeFor]
   );
 
   const restoreVolume = useCallback(() => {
     const audio = getActiveAudio();
-    if (audio) audio.volume = volume;
-  }, [getActiveAudio, volume]);
+    if (audio) audio.volume = volumeFor(activeTrackRef.current);
+  }, [getActiveAudio, volumeFor]);
 
   // volume은 HTML 속성이 아니라 <audio> 엘리먼트의 JS 프로퍼티라 JSX props로 선언할 수
   // 없다(TypeScript에도 타입이 없다). state가 바뀔 때마다(초기 마운트 포함) 여기서
   // 두 트랙 모두에 반영해, 어느 쪽이 활성화되든 항상 같은 사용자 볼륨을 쓰게 한다.
   useEffect(() => {
-    if (defaultAudioRef.current) defaultAudioRef.current.volume = volume;
-    if (surpriseAudioRef.current) surpriseAudioRef.current.volume = volume;
-  }, [volume]);
+    if (defaultAudioRef.current) defaultAudioRef.current.volume = volumeFor("default");
+    if (surpriseAudioRef.current) surpriseAudioRef.current.volume = volumeFor("surprise");
+  }, [volumeFor]);
 
   // 페이지 진입 시 자동재생을 시도한다. 사용자가 이전에 명시적으로 MUSIC OFF를 선택했다면
   // 시도하지 않는다. 브라우저 정책으로 막히면(NotAllowedError 등) 에러를 노출하지 않고,
@@ -398,14 +414,28 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
     function handlePlaySuccess() {
       if (!isMounted) return;
-      setIsPlaying(true);
-      writePlayPreference("on");
       detachRetryListeners();
+      writePlayPreference("on");
+      // 재생이 늦게 시작되는 사이 영상(인트로 등)이 열렸으면 바로 멈추고, 영상이 닫힐 때 되돌린다(resumeForOverlay).
+      if (overlayHoldsRef.current > 0) {
+        audio?.pause();
+        duckedRef.current = true;
+        setIsPlaying(false);
+        return;
+      }
+      setIsPlaying(true);
     }
 
     function retryOnInteraction() {
       // 그 사이 사용자가 직접 MUSIC OFF를 눌렀다면 자동 재생 시도를 그만둔다.
       if (readPlayPreference() === "off") {
+        detachRetryListeners();
+        return;
+      }
+      // 영상이 열려 있는 동안의 클릭(예: 인트로 [▶ 인트로 보기])으로 BGM이 영상 위에 겹쳐 켜지지 않게 -
+      // 지금은 켜지 않고, 영상이 닫힐 때(resumeForOverlay) 켜지도록 표시만 해 둔다.
+      if (overlayHoldsRef.current > 0) {
+        duckedRef.current = true;
         detachRetryListeners();
         return;
       }
@@ -481,7 +511,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     }
 
     function runFade() {
-      const targetVolume = volumeRef.current;
+      const toVolume = targetVolume(nextTrack);
       const fromStartVolume = from?.volume ?? 0;
       const startedAt = performance.now();
 
@@ -491,7 +521,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         // 고정해야 volume에 범위 밖 값(RangeError)을 대입하지 않는다.
         const progress = Math.min(1, Math.max(0, (now - startedAt) / CROSSFADE_MS));
         if (from) from.volume = Math.min(1, Math.max(0, fromStartVolume * (1 - progress)));
-        if (to) to.volume = Math.min(1, Math.max(0, targetVolume * progress));
+        if (to) to.volume = Math.min(1, Math.max(0, toVolume * progress));
 
         if (progress < 1) {
           crossfadeFrameRef.current = requestAnimationFrame(step);
@@ -552,7 +582,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         crossfadeFrameRef.current = null;
       }
     };
-  }, [routeTrack, getAudio, isContributeMode]);
+  }, [routeTrack, getAudio, isContributeMode, targetVolume]);
+
+  /** 화면(음량 슬라이더)에 보이는 값 - 지금 페이지 트랙이 실제로 쓰는 볼륨. */
+  const volume = volumeFor(routeTrack);
 
   const value = useMemo(
     () => ({

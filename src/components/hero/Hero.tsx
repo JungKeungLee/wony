@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { HERO_BACKGROUND_IMAGE, HERO_IMAGE_FOCAL_POINT } from "@/lib/constants";
 import HiddenStar from "@/components/effects/HiddenStar";
 import MainStarIntro from "@/components/effects/MainStarIntro";
+import IntroVideo, { fetchIntroVideoId, type IntroVideoResult } from "@/components/hero/IntroVideo";
 import { useHasMounted } from "@/lib/useHasMounted";
 
 /**
@@ -35,18 +36,64 @@ function writeIntroSeen() {
   }
 }
 
+/** 첫 진입 인트로 영상(시상식 → 수상 → 귀가 → 휴대폰 → 하이라이트)을 이미 본 브라우저인지 - 별 인트로 기록과 별개다. */
+const INTRO_VIDEO_SEEN_KEY = "wony-intro-video-seen";
+
+function readVideoSeen(): boolean {
+  try {
+    return window.localStorage.getItem(INTRO_VIDEO_SEEN_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeVideoSeen() {
+  try {
+    window.localStorage.setItem(INTRO_VIDEO_SEEN_KEY, "true");
+  } catch {
+    // localStorage를 못 쓰는 환경에서는 이번 페이지에서만 한 번 재생된다.
+  }
+}
+
 /** skip: 이미 봤거나 모션 줄이기 - 연출 없음. finished: 이번에 재생을 마침. */
 type IntroState = "unknown" | "play" | "finished" | "skip";
+/** 인트로 영상: first(첫 진입 자동), replay([인트로 다시 보기]), none(영상 없음 - 보통 화면). */
+type VideoState = "unknown" | "first" | "replay" | "none";
 
 export default function Hero() {
   const prefersReducedMotion = useReducedMotion() === true;
   const hasMounted = useHasMounted();
   const titleRef = useRef<HTMLHeadingElement>(null);
   // 첫 방문 여부는 localStorage에서만 알 수 있으므로 마운트 직후 한 번만 정한다(렌더 중 조정 패턴).
-  // 모션 줄이기에서는 연출 없이 메인을 바로 보여준다.
+  // 순서: 인트로 영상(처음 한 번) → 별 인트로(MainStarIntro) → 메인. 모션 줄이기에서는 별 인트로 없이 메인을 바로 보여준다.
+  const [video, setVideo] = useState<VideoState>("unknown");
+  if (hasMounted && video === "unknown") {
+    setVideo(readVideoSeen() ? "none" : "first");
+  }
   const [intro, setIntro] = useState<IntroState>("unknown");
-  if (hasMounted && intro === "unknown") {
+  if (hasMounted && video === "none" && intro === "unknown") {
     setIntro(!prefersReducedMotion && !readIntroSeen() ? "play" : "skip");
+  }
+  // 다시 보기 버튼은 영상이 있을 때만 보인다(ID를 받을 수 없는 공개 전 일반 방문자·설정 없음에는 숨김).
+  const [hasVideo, setHasVideo] = useState(false);
+  useEffect(() => {
+    if (!hasMounted) return;
+    let alive = true;
+    void fetchIntroVideoId().then((id) => {
+      if (alive) setHasVideo(Boolean(id));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [hasMounted]);
+
+  function handleVideoFinish(result: IntroVideoResult) {
+    const wasFirst = video === "first";
+    setVideo("none");
+    if (!wasFirst) return; // 다시 보기 - 메인으로 그대로 돌아온다.
+    if (result === "failed") return; // 영상 없이 기존 첫 방문 규칙(intro === "unknown" → 위에서 결정)
+    // 영상을 보거나 건너뛰었으면 이어서 별 인트로 - 영상 마지막 검은 화면이 별 인트로의 검은 화면으로 이어진다.
+    setIntro(prefersReducedMotion ? "skip" : "play");
   }
 
   // 재생을 시작하는 순간 기록해, 연출 도중 새로고침해도 다시 재생되지 않게 한다.
@@ -57,6 +104,11 @@ export default function Hero() {
   return (
     <section className="relative isolate flex h-svh flex-col items-center justify-center overflow-hidden px-6 text-center">
       {intro === "play" && <MainStarIntro onDone={() => setIntro("finished")} />}
+      <AnimatePresence>
+        {(video === "first" || video === "replay") && (
+          <IntroVideo key={video} onFinish={handleVideoFinish} onStart={video === "first" ? writeVideoSeen : undefined} />
+        )}
+      </AnimatePresence>
       {/* 첫 방문 연출 중에는 홈 조각이 날아와 다이아 자리에서 반짝이므로, 다이아 자체의 반짝임은 생략한다. */}
       <HiddenStar
         id="home"
@@ -123,6 +175,19 @@ export default function Hero() {
           ✦
         </span>
       </motion.div>
+
+      {hasVideo && video === "none" && intro !== "play" && (
+        <motion.button
+          type="button"
+          onClick={() => setVideo("replay")}
+          initial={prefersReducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: TITLE_REVEAL_DURATION, duration: SCROLL_HINT_FADE }}
+          className="absolute bottom-10 right-5 text-[10px] tracking-[0.3em] text-text-soft transition-colors hover:text-star sm:right-8"
+        >
+          ▶ INTRO
+        </motion.button>
+      )}
     </section>
   );
 }
