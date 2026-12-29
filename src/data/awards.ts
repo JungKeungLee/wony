@@ -14,7 +14,7 @@ export interface AwardWinner {
  * 않는다 - 화면 표시만 바뀐다). 실제 1~3위가 정해지면 false로 바꾸면
  * 기존 best_rank 데이터를 그대로 사용한다.
  */
-export const AWARDS_TEST_MODE = true;
+export const AWARDS_TEST_MODE = false;
 
 interface AwardsData {
   bestContent: AwardWinner;
