@@ -268,11 +268,13 @@ export interface BroadcastContentRecord {
   durationSeconds: number;
 }
 
-/** TOP 3 GAME(다시보기에 가장 많이 등장한 게임) - 다시보기 편수 순위. */
+/** TOP 3 GAME(다시보기에 가장 많이 등장한 게임) - 관련 다시보기 편수 순위. */
 export interface BroadcastGameRecord {
   rank: number;
   name: string;
   vods: number;
+  /** 관련 다시보기 전체 재생시간 합계(초) - 실제 게임 플레이 시간이 아니다 */
+  durationSeconds: number;
 }
 
 /** LONGEST CONTENT / MOST FEATURED GAMES 섹션이 그리는 순위 항목(표시용 문자열). */

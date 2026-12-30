@@ -27,6 +27,7 @@ const GAME_ITEMS: BroadcastRankedRecord[] = stats.games.map((g) => ({
   rank: g.rank,
   name: g.name,
   value: `${g.vods}편`,
+  detail: `관련 다시보기 ${formatSeconds(g.durationSeconds, { omitZeroSeconds: true })}`,
 }));
 
 function MostActiveMonthSection() {
@@ -188,14 +189,14 @@ export default function BroadcastRecordsSection() {
         title="LONGEST CONTENT"
         subtitle="가장 오래 함께했던 콘텐츠"
         items={CONTENT_ITEMS}
-        footnote="관련 다시보기의 전체 재생시간 합계 기준 · 합방·후열이 들어간 영상도 전체 재생시간을 합산"
+        footnote="관련 다시보기의 전체 재생시간 합계 기준 · 합방·후열이 들어간 영상도 전체 재생시간을 합산 · 실제 콘텐츠 진행 시간과 다름"
       />
 
       <RankedRecordSection
         title="MOST FEATURED GAMES"
         subtitle="다시보기에 가장 많이 등장한 게임"
         items={GAME_ITEMS}
-        footnote="다시보기 제목의 게임명·약칭·관련 서버명·경기명 기준 · 시청·응원 방송 포함"
+        footnote="다시보기 제목의 게임명·약칭·서버명·대회명·관련 콘텐츠와 SOOP 카테고리 기준 · 시청·응원 방송 포함 · 시간은 관련 다시보기 전체 재생시간이며 실제 게임 플레이 시간이 아님"
       />
 
       {/* 24시간 이상 방송 목록은 새 결산 수치가 있을 때만 보여준다. */}

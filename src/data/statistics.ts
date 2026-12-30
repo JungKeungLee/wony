@@ -45,7 +45,7 @@ export const STATISTICS_DATA: StatisticsData = {
   topGames: stats.games.map((g) => ({
     rank: g.rank,
     name: g.name,
-    detail: `${g.vods}편`,
+    detail: `${g.vods}편 / ${formatSeconds(g.durationSeconds, { omitZeroSeconds: true })}`,
   })),
 
   quoteOfTheYear: {

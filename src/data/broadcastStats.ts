@@ -8,8 +8,11 @@ import type { BroadcastMonthStat, BroadcastStats2026 } from "@/lib/types";
  *   방송 시간 = 공개된 다시보기 재생시간 합계. 결산표와 기준이 달라 실제보다 적을 수 있다(같은 방식으로 11월을 세면
  *   결산표보다 2회·10시간 51분 적음, 12/24·25·26·28은 일부 다시보기 파트가 공개되지 않음). 12월 결산표가 생기면
  *   아래 12월 한 줄만 그 값으로 바꾸고 DECEMBER_BASIS를 "summary"로 바꾼다. 12/29 방송(18:15:50 시작~12/30 아침 종료)은 공개된 다시보기 1편(11:46:54, 파일 시작 약 18:25)만 더했다.
- * - 콘텐츠·게임 순위: 1~11월 SOOP 다시보기 목록 기준(12월은 게임별 실제 진행 구간을 확인할 수 있는 자료가 없어 더하지 않음)
- * - 다시보기 편수, 콘텐츠·게임 순위: SOOP 다시보기 목록 기준(클립·업로드 영상 제외)
+ * - 콘텐츠·게임 순위(12/30 재집계): 2026년 1월 1일 ~ 12월 29일 시작 방송의 SOOP 다시보기 전체 375편(1시간 미만 포함,
+ *   방송 시작일 기준 - 2025/12/31 방송을 1/1에 올린 1편은 제외, 11/30 방송을 12/1에 올린 1편은 포함). 제목의 게임명·약칭·
+ *   서버명·대회명·관련 콘텐츠명과 SOOP 카테고리, ARCHIVE 기록(행사별 게임)으로 분류했다. 한 편에 여러 게임이 나오면 각각 센다.
+ *   시간은 관련 다시보기 전체 재생시간(편별 초 단위 내림 합)이며 실제 게임·콘텐츠 진행 시간이 아니다(진행 구간 자료 없음).
+ * - 다시보기 편수: SOOP 다시보기 목록 기준(클립·업로드 영상 제외)
  *   https://www.sooplive.com/station/whiteone325/vod/review?page=1
  *
  * 합계·평균·가장 오래 함께한 달·다시보기가 가장 많았던 달은 아래 monthly에서 계산한다 -
@@ -44,7 +47,7 @@ export const DECEMBER_BASIS: "replay" | "summary" = "replay";
 /** 최종 집계 기준일(이 날짜에 시작한 방송까지). */
 export const STATS_CUTOFF_LABEL = "2026년 12월 29일";
 /** 콘텐츠·게임 순위의 집계 기간. */
-export const RANKING_PERIOD_LABEL = "2026년 1~11월";
+export const RANKING_PERIOD_LABEL = "2026년 1~12월";
 
 const broadcastCount = MONTHLY.reduce((sum, m) => sum + m.broadcasts, 0);
 const totalSeconds = MONTHLY.reduce((sum, m) => sum + m.durationSeconds, 0);
@@ -63,18 +66,21 @@ export const BROADCAST_STATS_2026: BroadcastStats2026 = {
   mostActiveMonth: pickMax("durationSeconds"),
   mostVodsMonth: pickMax("vods"),
 
-  /** 관련 다시보기의 전체 재생시간 합계 순위(합방·후열이 들어간 영상도 전체 재생시간 합산). */
+  /** 관련 다시보기의 전체 재생시간 합계 순위(합방·후열이 들어간 영상도 전체 재생시간 합산). 4위 충동서버 12편 159:15:08 */
   contents: [
-    { rank: 1, name: "버컴 삼국지 · 촉나라", vods: 25, durationSeconds: hms("265:37:47") },
-    { rank: 2, name: "SBO 야구 · 타요 스타포스", vods: 27, durationSeconds: hms("252:30:00") },
-    { rank: 3, name: "픽크타", vods: 20, durationSeconds: hms("179:39:26") },
+    { rank: 1, name: "SBO 야구 · 타요 스타포스", vods: 29, durationSeconds: hms("275:00:03") },
+    { rank: 2, name: "버컴 삼국지 · 촉나라", vods: 25, durationSeconds: hms("265:37:47") },
+    { rank: 3, name: "픽크타", vods: 21, durationSeconds: hms("200:03:47") },
   ],
 
-  /** 다시보기 제목의 게임명·약칭·관련 서버명·경기명 기준(시청·응원 방송 포함). SBO는 콘텐츠 순위에 둔다. */
+  /** 관련 다시보기 편수 순위 TOP 5(시청·응원 방송 포함, VRChat에는 SBO 등 VRChat 콘텐츠 포함). 시간은 관련 다시보기 전체 재생시간.
+   * 게임을 특정할 수 없는 93편은 추측하지 않고 어느 게임에도 넣지 않았다. */
   games: [
-    { rank: 1, name: "마인크래프트", vods: 51 },
-    { rank: 2, name: "배틀그라운드", vods: 27 },
-    { rank: 3, name: "리그 오브 레전드", vods: 23 },
+    { rank: 1, name: "마인크래프트", vods: 94, durationSeconds: hms("1037:03:44") },
+    { rank: 2, name: "VRChat", vods: 63, durationSeconds: hms("649:24:44") },
+    { rank: 3, name: "배틀그라운드", vods: 57, durationSeconds: hms("571:44:13") },
+    { rank: 4, name: "리그 오브 레전드", vods: 27, durationSeconds: hms("250:17:32") },
+    { rank: 5, name: "메이플스토리", vods: 13, durationSeconds: hms("164:13:00") },
   ],
 
   longestStream: {

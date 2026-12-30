@@ -39,10 +39,11 @@ export default function RankedRecordSection({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={{ duration: 0.8, ease: "easeOut" }}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-6"
       >
-        {items.map((item) => (
-          <RankedCard key={item.rank} item={item} />
+        {/* PC: 한 줄에 3개(6칸 중 2칸씩). 5개일 때 둘째 줄 2개는 가운데로 모은다. */}
+        {items.map((item, i) => (
+          <RankedCard key={item.rank} item={item} centerStart={items.length === 5 && i === 3} />
         ))}
       </motion.div>
 
@@ -53,12 +54,12 @@ export default function RankedRecordSection({
 
 /** 순위 카드 하나 - 이 카드의 숫자 줄이 화면에 처음 들어올 때 카운트업한다(한 번만). 카드가 세로로
  * 길어(모바일) 카드 기준으로 잡으면 숫자가 아직 화면 아래에 있는 채로 시작되기 때문이다. */
-function RankedCard({ item }: { item: BroadcastRankedRecord }) {
+function RankedCard({ item, centerStart = false }: { item: BroadcastRankedRecord; centerStart?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { progress } = useCountUpOnView(ref);
   return (
     <div
-      className="flex flex-col items-center gap-2 border border-white/10 bg-bg-soft/50 px-5 py-8 text-center"
+      className={["flex flex-col items-center gap-2 border border-white/10 bg-bg-soft/50 px-5 py-8 text-center sm:col-span-2", centerStart ? "sm:col-start-2" : ""].join(" ")}
     >
       <span className="font-display text-3xl text-pink/70 sm:text-4xl">{String(item.rank).padStart(2, "0")}</span>
       <p className="font-serif-kr break-keep text-lg text-text sm:text-xl">{item.name}</p>

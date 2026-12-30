@@ -58,7 +58,7 @@ export default function StatisticsPage() {
               <TopList title="TOP 3 CONTENT" items={topContents} />
             </div>
             <div className="flex-1">
-              <TopList title="TOP 3 GAME" items={topGames} delay={0.1} />
+              <TopList title="TOP 5 GAME" items={topGames} delay={0.1} />
             </div>
           </div>
           <p className="mt-10 text-center text-[11px] tracking-[0.05em] text-text-soft/60 sm:text-xs">{RANKING_PERIOD_LABEL} 기준</p>
